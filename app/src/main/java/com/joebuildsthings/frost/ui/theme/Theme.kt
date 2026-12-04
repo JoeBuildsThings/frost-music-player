@@ -32,6 +32,6 @@ fun FrostTheme(dark: Boolean, content: @Composable () -> Unit) {
         )
     }
     CompositionLocalProvider(LocalPalette provides palette) {
-        MaterialTheme(colorScheme = scheme, content = content)
+        MaterialTheme(colorScheme = scheme, typography = FrostTypography, content = content)
     }
 }

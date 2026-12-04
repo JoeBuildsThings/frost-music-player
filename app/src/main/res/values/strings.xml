@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">Frost</string>
+    <string name="app_label">Frost Music Player</string>
     <string name="widget_compact_label">Frost mini player</string>
     <string name="widget_compact_description">Song title with previous, play and next.</string>
     <string name="widget_large_label">Frost now playing</string>

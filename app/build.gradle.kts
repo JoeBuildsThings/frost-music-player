@@ -77,6 +77,12 @@ android {
     }
 
     buildTypes {
+        // Debug builds install next to the signed app as "Frost Debug", so testing never
+        // replaces the real install. The "-debug" suffix also keeps the in-app updater quiet.
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
