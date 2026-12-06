@@ -3,6 +3,9 @@ package com.joebuildsthings.frost.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -36,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,6 +48,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.joebuildsthings.frost.FrostViewModel
+import com.joebuildsthings.frost.playback.GainMode
 import com.joebuildsthings.frost.ui.theme.Accent
 import com.joebuildsthings.frost.ui.theme.AccentTint
 import com.joebuildsthings.frost.ui.theme.Ink
@@ -87,7 +93,13 @@ private fun SettingsCard(title: String, content: @Composable ColumnScope.() -> U
 
 @Composable
 private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    // The whole row toggles, so the touch target is large and screen readers hear one switch.
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, onValueChange = onChange, role = Role.Switch),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(
             label,
             color = Ink,
@@ -97,7 +109,7 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
         )
         Switch(
             checked = checked,
-            onCheckedChange = onChange,
+            onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
                 checkedTrackColor = Accent,
@@ -117,6 +129,37 @@ fun SettingsScreen(vm: FrostViewModel, bottomPad: Dp, onBack: () -> Unit) {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
         } catch (e: Exception) {
             ""
+        }
+    }
+    fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+    val backupSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) vm.exportBackup(uri) { ok -> toast(if (ok) "Backup saved" else "Backup failed") }
+    }
+    val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            vm.importBackup(uri) { result ->
+                toast(
+                    when {
+                        result == null -> "Not a Frost backup"
+                        result.second == 0 -> "Restored"
+                        else -> "Restored. ${result.second} songs are not on this phone"
+                    }
+                )
+            }
+        }
+    }
+    val playlistPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            vm.importPlaylist(uri) { found ->
+                toast(
+                    when (found) {
+                        null -> "Could not read that playlist"
+                        0 -> "None of those songs are on this phone"
+                        1 -> "Playlist imported with 1 song"
+                        else -> "Playlist imported with $found songs"
+                    }
+                )
+            }
         }
     }
     val sliderColors = SliderDefaults.colors(
@@ -148,6 +191,25 @@ fun SettingsScreen(vm: FrostViewModel, bottomPad: Dp, onBack: () -> Unit) {
             item(key = "playback") {
                 SettingsCard("Playback") {
                     SwitchRow("Keep playing during games (still pauses for calls)", vm.keepPlaying) { vm.updateKeepPlaying(it) }
+                    SwitchRow("Skip silence", vm.skipSilence) { vm.updateSkipSilence(it) }
+                    Text("Volume leveling", color = InkMuted, fontSize = 13.sp)
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Chip("Off", vm.gainMode == GainMode.OFF) { vm.updateGainMode(GainMode.OFF) }
+                        Chip("Track", vm.gainMode == GainMode.TRACK) { vm.updateGainMode(GainMode.TRACK) }
+                        Chip("Album", vm.gainMode == GainMode.ALBUM) { vm.updateGainMode(GainMode.ALBUM) }
+                    }
+                    Text("Fade between songs", color = InkMuted, fontSize = 13.sp)
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(0 to "Off", 2000 to "2 s", 4000 to "4 s", 8000 to "8 s").forEach { (ms, label) ->
+                            Chip(label, vm.fadeMs == ms) { vm.updateFade(ms) }
+                        }
+                    }
                     GhostButton("Battery settings", { openBatterySettings(context) }, Modifier.fillMaxWidth())
                 }
             }
@@ -215,6 +277,28 @@ fun SettingsScreen(vm: FrostViewModel, bottomPad: Dp, onBack: () -> Unit) {
                     GhostButton(
                         if (vm.refreshing) "Scanning" else "Scan again",
                         { vm.scan() },
+                        Modifier.fillMaxWidth()
+                    )
+                }
+            }
+            item(key = "lyrics") {
+                SettingsCard("Lyrics") {
+                    SwitchRow("Online lyrics", vm.onlineLyrics) { vm.updateOnlineLyrics(it) }
+                    GhostButton("Clear saved lyrics", {
+                        vm.clearLyricsCache()
+                        toast("Saved lyrics cleared")
+                    }, Modifier.fillMaxWidth())
+                }
+            }
+            item(key = "backup") {
+                SettingsCard("Backup") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GhostButton("Back up", { backupSaver.launch("Frost backup.json") }, Modifier.weight(1f))
+                        GhostButton("Restore", { backupPicker.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, Modifier.weight(1f))
+                    }
+                    GhostButton(
+                        "Import playlist",
+                        { playlistPicker.launch(arrayOf("audio/x-mpegurl", "audio/mpegurl", "application/vnd.apple.mpegurl", "application/x-mpegurl", "text/plain", "application/octet-stream")) },
                         Modifier.fillMaxWidth()
                     )
                 }

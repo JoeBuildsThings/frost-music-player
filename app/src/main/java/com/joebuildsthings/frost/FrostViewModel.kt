@@ -4,7 +4,9 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,6 +19,10 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.joebuildsthings.frost.data.AlbumItem
+import com.joebuildsthings.frost.data.BackupCodec
+import com.joebuildsthings.frost.data.M3u
+import com.joebuildsthings.frost.data.TrackEdit
+import com.joebuildsthings.frost.data.applyEdits
 import com.joebuildsthings.frost.data.ArtistItem
 import com.joebuildsthings.frost.data.FolderItem
 import com.joebuildsthings.frost.data.LibraryBuilder
@@ -28,10 +34,15 @@ import com.joebuildsthings.frost.data.SessionStore
 import com.joebuildsthings.frost.data.Track
 import com.joebuildsthings.frost.data.UserData
 import com.joebuildsthings.frost.data.UserStore
+import com.joebuildsthings.frost.lyrics.Lyrics
+import com.joebuildsthings.frost.lyrics.LyricsRepository
+import com.joebuildsthings.frost.lyrics.LyricsResult
 import com.joebuildsthings.frost.playback.FrostSession
+import com.joebuildsthings.frost.playback.GainMode
 import com.joebuildsthings.frost.playback.PlaybackPrefs
 import com.joebuildsthings.frost.playback.PlaybackService
 import com.joebuildsthings.frost.playback.toMediaItem
+import org.json.JSONObject
 import java.util.UUID
 import java.util.concurrent.Executors
 import kotlin.coroutines.cancellation.CancellationException
@@ -44,6 +55,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val TAG = "Frost"
+private const val MAX_IMPORT_BYTES = 4 * 1024 * 1024
+
+/** What the lyrics view shows for the current song. */
+sealed interface LyricsState {
+    data object Idle : LyricsState
+    data object Loading : LyricsState
+    data class Ready(val lyrics: Lyrics) : LyricsState
+    data object Missing : LyricsState
+    data object Offline : LyricsState
+    data object Disabled : LyricsState
+}
 
 /** A play counts once this much of a song has been heard, scrobbler style: 30 s or half, whichever is shorter. */
 internal fun playCountThresholdMs(durationMs: Long): Long =
@@ -54,6 +76,7 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
     private val store = UserStore(app)
     private val libraryCache = LibraryCache(app)
     private val sessionStore = SessionStore(app)
+    private val lyricsRepo = LyricsRepository(app)
     /**
      * Plain executor rather than a coroutine dispatcher on purpose: work queued here still runs
      * after onCleared, so the last favorite or playlist edit before leaving the app is saved.
@@ -64,6 +87,9 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
     private val pending = ArrayList<(MediaController) -> Unit>()
     private var controller: MediaController? = null
     private var rawTracks: List<Track> = emptyList()
+    private var rawById: Map<Long, Track> = emptyMap()
+    private var lyricsFor = -1L
+    private var lyricsJob: Job? = null
     private var byId: Map<Long, Track> = emptyMap()
     private var restored = false
     private var countJob: Job? = null
@@ -98,6 +124,10 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var plays by mutableStateOf<Map<Long, Int>>(emptyMap())
         private set
+    var edits by mutableStateOf<Map<Long, TrackEdit>>(emptyMap())
+        private set
+    var lyrics by mutableStateOf<LyricsState>(LyricsState.Idle)
+        private set
 
     var current by mutableStateOf<Track?>(null)
         private set
@@ -124,6 +154,14 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
     var darkMode by mutableStateOf(false)
         private set
     var songFilter by mutableStateOf(0)
+        private set
+    var onlineLyrics by mutableStateOf(true)
+        private set
+    var skipSilence by mutableStateOf(false)
+        private set
+    var gainMode by mutableStateOf(GainMode.OFF)
+        private set
+    var fadeMs by mutableStateOf(0)
         private set
 
     var eqOn by mutableStateOf(false)
@@ -163,8 +201,7 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
-        keepPlaying = prefs().getBoolean(PlaybackPrefs.KEEP_PLAYING, PlaybackPrefs.KEEP_PLAYING_DEFAULT)
-        darkMode = prefs().getBoolean(PlaybackPrefs.DARK_MODE, false)
+        loadPlaybackPrefs()
         loadEq()
         prefs().registerOnSharedPreferenceChangeListener(prefsListener)
         viewModelScope.launch {
@@ -179,16 +216,18 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
             recent = data.recent
             plays = data.plays
             sortMode = data.sortMode
+            edits = data.edits
             userReady.complete(Unit)
 
             val cached = cachedLoad.await()
             if (cached != null && cached.isNotEmpty() && !scanned) {
-                rawTracks = cached
-                byId = cached.associateBy { it.id }
+                setRaw(cached)
+                val visible = applyEdits(cached, edits)
+                byId = visible.associateBy { it.id }
                 val ex = excluded
                 val min = minSeconds
                 val sort = sortMode
-                applyLibrary(withContext(Dispatchers.Default) { LibraryBuilder.build(cached, ex, min, sort) })
+                applyLibrary(withContext(Dispatchers.Default) { LibraryBuilder.build(visible, ex, min, sort) })
                 scanned = true
                 controller?.let {
                     rebuildQueue(it)
@@ -323,12 +362,13 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
                 null
             }
             if (raw != null && (!scanned || raw != rawTracks)) {
-                rawTracks = raw
-                byId = raw.associateBy { it.id }
+                setRaw(raw)
+                val visible = applyEdits(raw, edits)
+                byId = visible.associateBy { it.id }
                 val ex = excluded
                 val min = minSeconds
                 val sort = sortMode
-                applyLibrary(withContext(Dispatchers.Default) { LibraryBuilder.build(raw, ex, min, sort) })
+                applyLibrary(withContext(Dispatchers.Default) { LibraryBuilder.build(visible, ex, min, sort) })
                 controller?.let {
                     rebuildQueue(it)
                     syncPlayer(it)
@@ -350,12 +390,23 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun setRaw(raw: List<Track>) {
+        rawTracks = raw
+        rawById = raw.associateBy { it.id }
+    }
+
     private fun refilter() {
         val ex = excluded
         val min = minSeconds
         val sort = sortMode
+        val visible = applyEdits(rawTracks, edits)
+        byId = visible.associateBy { it.id }
         viewModelScope.launch {
-            applyLibrary(withContext(Dispatchers.Default) { LibraryBuilder.build(rawTracks, ex, min, sort) })
+            applyLibrary(withContext(Dispatchers.Default) { LibraryBuilder.build(visible, ex, min, sort) })
+            controller?.let {
+                rebuildQueue(it)
+                syncPlayer(it)
+            }
         }
     }
 
@@ -647,12 +698,287 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun persist() {
-        val snapshot = UserData(favorites, playlists, excluded, minSeconds, recent, plays, sortMode)
-        io.execute { store.save(snapshot) }
+        io.execute { store.save(snapshot()) }
+    }
+
+    private fun snapshot() = UserData(favorites, playlists, excluded, minSeconds, recent, plays, sortMode, edits)
+
+    // ---------- song info edits ----------
+
+    /** The song as its file tags describe it, before any edit made in Frost. */
+    fun originalOf(id: Long): Track? = rawById[id]
+
+    /**
+     * Corrects a song's title, artist or album inside Frost. The file itself is not changed,
+     * so the edit is safe, works on every Android version and travels in backups.
+     */
+    fun editTrack(id: Long, title: String, artist: String, album: String) {
+        val raw = rawById[id] ?: return
+        fun pick(value: String, original: String) = value.trim().takeIf { it.isNotEmpty() && it != original }
+        val edit = TrackEdit(pick(title, raw.title), pick(artist, raw.artist), pick(album, raw.album))
+        edits = if (edit.isEmpty) edits - id else edits + (id to edit)
+        persist()
+        refilter()
+        io.execute { lyricsRepo.forget(id) }
+        if (lyricsFor == id) lyricsFor = -1L
+    }
+
+    fun resetTrack(id: Long) {
+        if (id !in edits) return
+        edits = edits - id
+        persist()
+        refilter()
+        io.execute { lyricsRepo.forget(id) }
+        if (lyricsFor == id) lyricsFor = -1L
+    }
+
+    // ---------- lyrics ----------
+
+    /** Loads lyrics for [track] unless they are already showing. [force] searches again. */
+    fun loadLyrics(track: Track?, force: Boolean = false) {
+        if (track == null || track.id < 0L) {
+            lyricsJob?.cancel()
+            lyricsFor = -1L
+            lyrics = LyricsState.Idle
+            return
+        }
+        val stale = lyrics is LyricsState.Offline || lyrics is LyricsState.Disabled
+        if (!force && track.id == lyricsFor && !stale) return
+        lyricsFor = track.id
+        lyricsJob?.cancel()
+        lyrics = LyricsState.Loading
+        lyricsJob = viewModelScope.launch {
+            if (!force) {
+                val cached = withContext(Dispatchers.IO) { lyricsRepo.cached(track) }
+                if (cached != null) {
+                    lyrics = cached.toState()
+                    return@launch
+                }
+            }
+            if (!onlineLyrics) {
+                lyrics = LyricsState.Disabled
+                return@launch
+            }
+            val result = withContext(Dispatchers.IO) { lyricsRepo.fetch(track) }
+            if (lyricsFor == track.id) lyrics = result.toState()
+        }
+    }
+
+    private fun LyricsResult.toState(): LyricsState = when (this) {
+        is LyricsResult.Found -> LyricsState.Ready(lyrics)
+        LyricsResult.Missing -> LyricsState.Missing
+        is LyricsResult.Failed -> {
+            Log.w(TAG, "Lyrics lookup failed", error)
+            LyricsState.Offline
+        }
+    }
+
+    fun updateOnlineLyrics(on: Boolean) {
+        onlineLyrics = on
+        prefs().edit().putBoolean(PlaybackPrefs.ONLINE_LYRICS, on).apply()
+        if (on && lyrics is LyricsState.Disabled) loadLyrics(current, force = false)
+    }
+
+    fun clearLyricsCache() {
+        io.execute { lyricsRepo.clear() }
+        lyricsFor = -1L
+    }
+
+    // ---------- playback settings ----------
+
+    private fun loadPlaybackPrefs() {
+        val p = prefs()
+        keepPlaying = p.getBoolean(PlaybackPrefs.KEEP_PLAYING, PlaybackPrefs.KEEP_PLAYING_DEFAULT)
+        darkMode = p.getBoolean(PlaybackPrefs.DARK_MODE, false)
+        onlineLyrics = p.getBoolean(PlaybackPrefs.ONLINE_LYRICS, true)
+        skipSilence = p.getBoolean(PlaybackPrefs.SKIP_SILENCE, false)
+        gainMode = p.getInt(PlaybackPrefs.REPLAY_GAIN, GainMode.OFF)
+        fadeMs = p.getInt(PlaybackPrefs.FADE_MS, 0)
+    }
+
+    fun updateSkipSilence(on: Boolean) {
+        skipSilence = on
+        prefs().edit().putBoolean(PlaybackPrefs.SKIP_SILENCE, on).apply()
+    }
+
+    fun updateGainMode(mode: Int) {
+        gainMode = mode
+        prefs().edit().putInt(PlaybackPrefs.REPLAY_GAIN, mode).apply()
+    }
+
+    fun updateFade(ms: Int) {
+        fadeMs = ms
+        prefs().edit().putInt(PlaybackPrefs.FADE_MS, ms).apply()
+    }
+
+    // ---------- backup, restore and playlist files ----------
+
+    /** Writes favorites, playlists, play counts, edits and settings to [uri]. */
+    fun exportBackup(uri: Uri, onDone: (Boolean) -> Unit) {
+        val data = snapshot()
+        val raw = rawById
+        val settings = JSONObject()
+        prefs().all.forEach { (k, v) ->
+            if (k in PlaybackPrefs.BACKUP_KEYS && (v is Boolean || v is Int || v is String)) settings.put(k, v)
+        }
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                try {
+                    val text = BackupCodec.encode(data, raw, settings, System.currentTimeMillis())
+                    writeText(uri, text)
+                    true
+                } catch (e: Exception) {
+                    Log.e(TAG, "Backup failed", e)
+                    false
+                }
+            }
+            onDone(ok)
+        }
+    }
+
+    /**
+     * Restores a backup on top of what is here. Favorites and playlists merge, play counts keep
+     * the higher number, and edits only fill songs that have none. Calls back with
+     * (songs matched, songs not found), or null when the file could not be read.
+     */
+    fun importBackup(uri: Uri, onDone: (Pair<Int, Int>?) -> Unit) {
+        viewModelScope.launch {
+            userReady.await()
+            val library = rawTracks
+            val restored = withContext(Dispatchers.IO) {
+                try {
+                    BackupCodec.decode(readText(uri), library)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Restore failed", e)
+                    null
+                }
+            }
+            if (restored == null) {
+                onDone(null)
+                return@launch
+            }
+            favorites = favorites + restored.favorites
+            val merged = playlists.toMutableList()
+            restored.playlists.forEach { (name, ids) ->
+                val at = merged.indexOfFirst { it.name.equals(name, ignoreCase = true) }
+                if (at >= 0) {
+                    val p = merged[at]
+                    merged[at] = p.copy(trackIds = (p.trackIds + ids).distinct())
+                } else {
+                    merged.add(Playlist(UUID.randomUUID().toString(), name, ids))
+                }
+            }
+            playlists = merged
+            val counts = plays.toMutableMap()
+            restored.plays.forEach { (id, n) -> counts[id] = maxOf(counts[id] ?: 0, n) }
+            plays = counts
+            recent = (recent + restored.recent).distinct().take(100)
+            edits = restored.edits + edits
+            excluded = excluded + restored.excluded
+            restored.minSeconds?.let { minSeconds = it }
+            restored.sortMode?.let { sortMode = it }
+            restored.settings?.let { applySettings(it) }
+            persist()
+            refilter()
+            onDone(restored.matched to restored.missed)
+        }
+    }
+
+    private fun applySettings(o: JSONObject) {
+        val editor = prefs().edit()
+        PlaybackPrefs.BACKUP_KEYS.forEach { key ->
+            if (!o.has(key)) return@forEach
+            when (val v = o.get(key)) {
+                is Boolean -> editor.putBoolean(key, v)
+                is Int -> editor.putInt(key, v)
+                is String -> editor.putString(key, v)
+            }
+        }
+        editor.apply()
+        loadPlaybackPrefs()
+        loadEq()
+    }
+
+    /** Saves one playlist as an M3U file other players can open. */
+    fun exportPlaylist(playlistId: String, uri: Uri, onDone: (Boolean) -> Unit) {
+        val playlist = playlists.firstOrNull { it.id == playlistId } ?: return onDone(false)
+        val songs = playlist.trackIds.mapNotNull { byId[it] }
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                try {
+                    val paths = MediaStoreRepository.pathsFor(getApplication(), songs.map { it.id }.toSet())
+                    writeText(uri, M3u.write(songs.map { it to paths[it.id] }))
+                    true
+                } catch (e: Exception) {
+                    Log.e(TAG, "Playlist export failed", e)
+                    false
+                }
+            }
+            onDone(ok)
+        }
+    }
+
+    /** Reads an M3U or M3U8 file into a new playlist. Calls back with the number of songs found, or null. */
+    fun importPlaylist(uri: Uri, onDone: (Int?) -> Unit) {
+        viewModelScope.launch {
+            userReady.await()
+            val library = applyEdits(rawTracks, edits)
+            val result = withContext(Dispatchers.IO) {
+                try {
+                    val entries = M3u.read(readText(uri))
+                    val paths = MediaStoreRepository.pathsFor(getApplication(), null)
+                    M3u.nameFromFile(displayName(uri)) to M3u.match(entries, library, paths)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Playlist import failed", e)
+                    null
+                }
+            }
+            if (result == null) {
+                onDone(null)
+                return@launch
+            }
+            val (name, ids) = result
+            if (ids.isNotEmpty()) {
+                playlists = playlists + Playlist(UUID.randomUUID().toString(), name, ids)
+                persist()
+            }
+            onDone(ids.size)
+        }
+    }
+
+    private fun writeText(uri: Uri, text: String) {
+        val out = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
+            ?: throw java.io.IOException("Cannot open $uri")
+        out.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+    }
+
+    private fun readText(uri: Uri): String {
+        val input = getApplication<Application>().contentResolver.openInputStream(uri)
+            ?: throw java.io.IOException("Cannot open $uri")
+        return input.use { stream ->
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(16 * 1024)
+            while (true) {
+                val n = stream.read(buf)
+                if (n < 0) break
+                out.write(buf, 0, n)
+                if (out.size() > MAX_IMPORT_BYTES) throw java.io.IOException("File too large")
+            }
+            out.toString("UTF-8")
+        }
+    }
+
+    private fun displayName(uri: Uri): String? = try {
+        getApplication<Application>().contentResolver
+            .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    } catch (e: Exception) {
+        null
     }
 
     override fun onCleared() {
         countJob?.cancel()
+        lyricsJob?.cancel()
         prefs().unregisterOnSharedPreferenceChangeListener(prefsListener)
         controller?.release()
         // shutdown lets already queued saves finish.

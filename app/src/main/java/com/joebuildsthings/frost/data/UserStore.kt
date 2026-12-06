@@ -12,7 +12,8 @@ class UserData(
     val minSeconds: Int,
     val recent: List<Long>,
     val plays: Map<Long, Int>,
-    val sortMode: Int
+    val sortMode: Int,
+    val edits: Map<Long, TrackEdit> = emptyMap()
 )
 
 class UserStore(private val file: File) {
@@ -56,11 +57,26 @@ class UserStore(private val file: File) {
                     playlists.add(Playlist(o.getString("id"), o.getString("name"), ids))
                 }
             }
+            val edits = HashMap<Long, TrackEdit>()
+            root.optJSONObject("edits")?.let { o ->
+                val keys = o.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val e = o.getJSONObject(k)
+                    val edit = TrackEdit(
+                        e.optString("t").ifEmpty { null },
+                        e.optString("a").ifEmpty { null },
+                        e.optString("al").ifEmpty { null }
+                    )
+                    if (!edit.isEmpty) edits[k.toLong()] = edit
+                }
+            }
             UserData(
                 favorites, playlists, excluded,
                 root.optInt("minSeconds", 30),
                 recent, plays,
-                root.optInt("sort", 0)
+                root.optInt("sort", 0),
+                edits
             )
         } catch (e: Exception) {
             defaults()
@@ -88,6 +104,15 @@ class UserStore(private val file: File) {
         root.put("playlists", lists)
         root.put("minSeconds", data.minSeconds)
         root.put("sort", data.sortMode)
+        val edits = JSONObject()
+        data.edits.forEach { (id, e) ->
+            val o = JSONObject()
+            e.title?.let { o.put("t", it) }
+            e.artist?.let { o.put("a", it) }
+            e.album?.let { o.put("al", it) }
+            edits.put(id.toString(), o)
+        }
+        root.put("edits", edits)
         file.writeTextAtomically(root.toString())
     }
 

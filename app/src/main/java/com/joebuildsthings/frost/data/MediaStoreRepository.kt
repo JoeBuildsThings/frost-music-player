@@ -84,4 +84,28 @@ object MediaStoreRepository {
         }
         return found
     }
+
+    /**
+     * File paths for M3U playlists, keyed by MediaStore id. [ids] limits the result, null
+     * returns every song. DATA is deprecated but still filled on every Android release so far.
+     */
+    fun pathsFor(context: Context, ids: Set<Long>?): Map<Long, String> {
+        val out = HashMap<Long, String>()
+        @Suppress("DEPRECATION")
+        val projection = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.DATA)
+        context.contentResolver.query(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            projection,
+            "${MediaStore.Audio.Media.IS_MUSIC} != 0",
+            null,
+            null
+        )?.use { c ->
+            while (c.moveToNext()) {
+                val id = c.getLong(0)
+                if (ids != null && id !in ids) continue
+                c.getString(1)?.takeIf { it.isNotBlank() }?.let { out[id] = it }
+            }
+        }
+        return out
+    }
 }
