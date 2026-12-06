@@ -9,7 +9,7 @@
   <a href="https://github.com/JoeBuildsThings/frost-music-player/releases/latest"><img src="https://img.shields.io/badge/Download-Latest%20APK-56d364?style=flat-square&logo=android&logoColor=0b0f14" alt="Download Latest APK" /></a>
   <img src="https://img.shields.io/badge/Android-6.0%2B%20(API%2023%E2%80%9334)-0b0f14?style=flat-square&logo=android&logoColor=3DDC84" alt="Android 6.0+" />
   <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-0b0f14?style=flat-square&logo=kotlin&logoColor=7F52FF" alt="Kotlin & Jetpack Compose" />
-  <img src="https://img.shields.io/badge/Engine-AndroidX%20Media3%201.8.0-0b0f14?style=flat-square&logo=googleplay&logoColor=f0f3f6" alt="Media3 ExoPlayer" />
+  <img src="https://img.shields.io/badge/Engine-AndroidX%20Media3%201.10.1-0b0f14?style=flat-square&logo=googleplay&logoColor=f0f3f6" alt="Media3 ExoPlayer" />
 </p>
 
 **[Download the Latest Release APK](https://github.com/JoeBuildsThings/frost-music-player/releases/latest)**
@@ -43,11 +43,16 @@ R8 code minification and resource shrinking keep the release APK compact (~2 MB)
 * **Background Playback & MediaSession:** Runs a foreground `MediaSessionService` (`PlaybackService`) with `WAKE_MODE_LOCAL`, automatic pause on headphone/Bluetooth disconnect (`setHandleAudioBecomingNoisy`), audio focus handling (calls, alarms and navigation pause or duck music), an optional "keep playing during games" mode that still pauses for phone and VoIP calls, and lock-screen/notification transport controls.
 * **Playback Resumption:** Headset buttons, the Android lockscreen / Quick Settings resume card and the widgets restore the last queue and position even after the app process was killed (`onPlaybackResumption`).
 * **Self-Healing Queue:** Deleted, moved or corrupt files are skipped automatically instead of stalling playback.
+* **Synced Lyrics:** A lyrics view on the Now Playing screen follows the song line by line. The line being sung is sharp, lines ahead are softly blurred, lines already sung dim, and tapping a line plays from it. Lyrics come from [LRCLIB](https://lrclib.net), a free and open lyrics database, and are saved on the device after the first lookup.
+* **Android Auto:** The playback service is a `MediaLibraryService`, so car screens can browse Songs, Albums, Artists and Playlists. Tapping a song queues the album, artist or playlist it sits in.
+* **Volume Levelling, Fades and Skip Silence:** ReplayGain track or album levelling (ID3, Vorbis comments, MP4 and Opus R128 tags), an optional fade between songs, and ExoPlayer's skip silence.
+* **Backup, Restore and M3U Playlists:** One file carries favorites, playlists, play counts, song info edits and settings. Songs are matched by their tags, not by MediaStore ids, so a backup still works on a new phone or after a reset. Playlists save and load as M3U files other players can open.
+* **Edit Song Info:** Correct a song's title, artist or album inside Frost. The audio file is never changed.
 * **Hardware DSP Audio Effects:** Attaches Android's native multi-band `Equalizer` and `BassBoost` directly to the active ExoPlayer audio session ID with persistent user presets.
 * **Playback Controls & Sleep Timer:** Variable playback speed cycling, shuffle, repeat-off / repeat-all / repeat-one, interactive queue jumping, smart previous-track restart (restarts track after 3 seconds of playback), and a sleep timer (15 to 60 minutes or end of the current song) that runs in the playback service, so it keeps working after the app is closed.
 * **In-App Updates:** Frost checks GitHub Releases and offers new versions with Update or Skip. After three missed releases the update becomes required.
 * **Home-Screen Widgets:** A compact 4x1 mini player and a 4x2 **Now Playing** card with album art, artist and album, shuffle, repeat, previous, play/pause and next, all driven through `MediaController` IPC.
-* **Zero Telemetry:** No accounts, no ads, and no tracking. The only network request is an update check against GitHub Releases (at most every 6 hours) that sends nothing about you or your library. Library caches, playlists, favorites, play counts, and playback positions remain strictly on-device.
+* **Zero Telemetry:** No accounts, no ads, and no tracking. Frost makes two kinds of network request. The update check against GitHub Releases (at most every 6 hours) sends nothing about you or your library. When the lyrics view is opened, the title, artist, album and length of that one song go to lrclib.net to find its lyrics; turn **Online lyrics** off in Settings to stop this. Library caches, playlists, favorites, play counts, and playback positions remain strictly on device.
 
 ---
 
@@ -70,8 +75,8 @@ R8 code minification and resource shrinking keep the release APK compact (~2 MB)
                 v                                       v
 +-------------------------------+       +-------------------------------+
 |  PlaybackService              |       |  Local Storage & Cache Layer  |
-|  (MediaSessionService)        |       |  · MediaStoreRepository       |
-|  · ExoPlayer 1.8.0            |       |  · LibraryCache (atomic JSON) |
+|  (MediaLibraryService)        |       |  · MediaStoreRepository       |
+|  · ExoPlayer 1.10.1           |       |  · LibraryCache (atomic JSON) |
 |  · Equalizer & BassBoost DSP  |       |  · UserStore & SessionStore   |
 |  · Sleep timer & CallGuard    |       |  · ArtCache (12MB LruCache)   |
 +-------------------------------+       +-------------------------------+
@@ -82,8 +87,12 @@ R8 code minification and resource shrinking keep the release APK compact (~2 MB)
 | Module / File | Responsibility |
 | :--- | :--- |
 | `FrostViewModel.kt` | UI state holder coordinating library scans, queue mutations, play counts and `MediaController` commands |
-| `playback/PlaybackService.kt` | Foreground `MediaSessionService` managing `ExoPlayer`, audio focus, the sleep timer, unplayable-file recovery, playback resumption, `Equalizer` + `BassBoost` DSP and widget state |
+| `playback/PlaybackService.kt` | Foreground `MediaLibraryService` managing `ExoPlayer`, audio focus, the sleep timer, unplayable-file recovery, playback resumption, `Equalizer` + `BassBoost` DSP and widget state |
 | `playback/CallGuard.kt` | Permission-free call detection from the audio mode, used when focus handling is turned off |
+| `playback/LibraryTree.kt` | Pure browse tree for Android Auto and other media browsers |
+| `playback/ReplayGain.kt` | Pure ReplayGain tag parsing and fade maths |
+| `lyrics/` | LRC parsing, synced line lookup and the LRCLIB client with an on device cache |
+| `data/Portable.kt` | Song info edits, tag based song matching, backup files and M3U playlists |
 | `playback/FrostSession.kt` | Custom session commands and extras shared by the service, the app and the widgets |
 | `data/MediaStoreRepository.kt` | Queries `MediaStore.Audio.Media` and cleans download-site tags from titles |
 | `data/LibraryBuilder.kt` | Pure filtering, sorting and grouping into songs, albums, artists and folders |

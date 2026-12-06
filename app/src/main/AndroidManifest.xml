@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Only used to check GitHub Releases for app updates. Nothing about the user or library is sent. -->
+    <!-- Two uses: checking GitHub Releases for app updates, and looking up lyrics on lrclib.net
+         for the song playing (title, artist, album and length only). Lyrics lookups can be
+         switched off in Settings. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Reading the music library -->
@@ -36,16 +38,24 @@
             </intent-filter>
         </activity>
 
-        <!-- Exported because system UI, Bluetooth and the widgets connect to it as media controllers.
-             PlaybackService only accepts MediaStore ids, never caller supplied URIs. -->
+        <!-- Exported because system UI, Bluetooth, Android Auto and the widgets connect to it as
+             media controllers. PlaybackService only accepts MediaStore ids, never caller supplied
+             URIs, and only Frost, trusted system apps and car apps may browse the library. -->
         <service
             android:name=".playback.PlaybackService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
                 <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <!-- Lists Frost as a media app in Android Auto. -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
         <receiver
             android:name=".widget.FrostWidgetProvider"
             android:exported="false"

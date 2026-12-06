@@ -1,5 +1,10 @@
 package com.joebuildsthings.frost.ui.pages
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -65,6 +70,17 @@ fun PlaylistsPage(vm: FrostViewModel, state: LazyListState, bottomPad: Dp, topPa
     var creating by remember { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<Playlist?>(null) }
     var renaming by remember { mutableStateOf<Playlist?>(null) }
+    var exporting by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/x-mpegurl")) { uri ->
+        val id = exporting
+        exporting = null
+        if (uri != null && id != null) {
+            vm.exportPlaylist(id, uri) { ok ->
+                Toast.makeText(context, if (ok) "Playlist saved" else "Could not save the playlist", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     LazyColumn(
         state = state,
@@ -148,6 +164,11 @@ fun PlaylistsPage(vm: FrostViewModel, state: LazyListState, bottomPad: Dp, topPa
             MenuItem("Rename", Icons.Rounded.Edit) {
                 renaming = playlist
                 menuFor = null
+            }
+            MenuItem("Save as M3U file", Icons.Rounded.Share) {
+                exporting = playlist.id
+                menuFor = null
+                exporter.launch(playlist.name.replace(Regex("""[\\/:*?"<>|]"""), " ").trim().ifEmpty { "Playlist" } + ".m3u8")
             }
             MenuItem("Delete playlist", Icons.Rounded.Delete) {
                 vm.deletePlaylist(playlist.id)

@@ -14,6 +14,21 @@ object PlaybackPrefs {
     const val EQ_INFO = "eq_info"
     const val BASS = "bass"
     const val DARK_MODE = "dark_mode"
+
+    /** ExoPlayer trims long silences inside songs. Off by default, it changes how songs sound. */
+    const val SKIP_SILENCE = "skip_silence"
+
+    /** One of [GainMode]. Off by default so untagged libraries play exactly as before. */
+    const val REPLAY_GAIN = "replay_gain"
+
+    /** Fade length between songs in milliseconds, 0 for none. */
+    const val FADE_MS = "fade_ms"
+
+    /** Lyrics lookups on lrclib.net. On by default, the switch lives in Settings. */
+    const val ONLINE_LYRICS = "online_lyrics"
+
+    /** Settings a backup carries. Widget state and the equalizer band layout stay per device. */
+    val BACKUP_KEYS = listOf(KEEP_PLAYING, EQ_ON, EQ_LEVELS, BASS, DARK_MODE, SKIP_SILENCE, REPLAY_GAIN, FADE_MS, ONLINE_LYRICS)
     const val W_TITLE = "widget_title"
     const val W_ARTIST = "widget_artist"
     const val W_ALBUM = "widget_album"

@@ -1,5 +1,10 @@
 package com.joebuildsthings.frost.ui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -45,6 +50,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MoreVert
@@ -251,10 +258,12 @@ fun TrackRow(
 ) {
     Row(
         Modifier
+            .entering(rememberEntrance())
             .fillMaxWidth()
             .glassFlat()
             .background(if (active) AccentTint else Color.Transparent)
-            .clickable(onClick = onClick)
+            .semantics { if (active) stateDescription = if (playing) "Playing" else "Paused" }
+            .clickable(onClickLabel = "Play", onClick = onClick)
             .padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -296,7 +305,7 @@ fun TrackRow(
         }
         Text(formatDuration(track.durationMs), color = InkMuted, fontSize = 12.sp)
         IconButton(onClick = onMore) {
-            Icon(Icons.Rounded.MoreVert, contentDescription = "More", tint = InkMuted)
+            Icon(Icons.Rounded.MoreVert, contentDescription = "More options for ${track.title}", tint = InkMuted)
         }
     }
 }
@@ -311,6 +320,7 @@ fun ListRow(
 ) {
     Row(
         Modifier
+            .entering(rememberEntrance())
             .fillMaxWidth()
             .glassFlat()
             .clickable(onClick = onClick)
@@ -340,7 +350,7 @@ fun ListRow(
         }
         if (onMore != null) {
             IconButton(onClick = onMore) {
-                Icon(Icons.Rounded.MoreVert, contentDescription = "More", tint = InkMuted)
+                Icon(Icons.Rounded.MoreVert, contentDescription = "More options for $title", tint = InkMuted)
             }
         }
     }
@@ -484,10 +494,16 @@ fun NameDialog(
 fun TrackMenu(track: Track, vm: FrostViewModel, onDismiss: () -> Unit, playlistId: String? = null) {
     var picking by remember { mutableStateOf(false) }
     var naming by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
     val favorite = track.id in vm.favorites
     val context = LocalContext.current
 
-    if (naming) {
+    if (editing) {
+        EditInfoDialog(track, vm, onDone = {
+            editing = false
+            onDismiss()
+        })
+    } else if (naming) {
         NameDialog(
             title = "New playlist",
             initial = "",
@@ -538,6 +554,7 @@ fun TrackMenu(track: Track, vm: FrostViewModel, onDismiss: () -> Unit, playlistI
                 onDismiss()
             }
             MenuItem("Add to playlist", Icons.Rounded.Add) { picking = true }
+            MenuItem("Edit info", Icons.Rounded.Edit) { editing = true }
             MenuItem("Share", Icons.Rounded.Share) {
                 shareTrack(context, track)
                 onDismiss()
@@ -560,7 +577,13 @@ fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
             .pressScale(source)
             .clip(RoundedCornerShape(50))
             .background(if (selected) Accent else AccentTint)
-            .clickable(interactionSource = source, indication = LocalIndication.current, onClick = onClick)
+            .semantics { this.selected = selected }
+            .clickable(
+                interactionSource = source,
+                indication = LocalIndication.current,
+                role = Role.RadioButton,
+                onClick = onClick
+            )
             .padding(horizontal = 16.dp, vertical = 9.dp)
     ) {
         Text(
@@ -696,4 +719,70 @@ fun shareTrack(context: Context, track: Track) {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(Intent.createChooser(intent, null))
+}
+
+/**
+ * Corrects a song's title, artist and album inside Frost. The audio file is left untouched,
+ * so nothing can be damaged and no storage prompt is needed.
+ */
+@Composable
+fun EditInfoDialog(track: Track, vm: FrostViewModel, onDone: () -> Unit) {
+    val original = vm.originalOf(track.id) ?: track
+    var title by remember { mutableStateOf(track.title) }
+    var artist by remember { mutableStateOf(track.artist) }
+    var album by remember { mutableStateOf(track.album) }
+    val edited = track.id in vm.edits
+    GlassDialog(onDismiss = onDone) {
+        DialogTitle("Edit info")
+        Spacer(Modifier.height(12.dp))
+        InfoField("Title", title) { title = it }
+        Spacer(Modifier.height(10.dp))
+        InfoField("Artist", artist) { artist = it }
+        Spacer(Modifier.height(10.dp))
+        InfoField("Album", album) { album = it }
+        if (edited) {
+            Spacer(Modifier.height(6.dp))
+            MenuItem("Restore file info", Icons.Rounded.Refresh) {
+                vm.resetTrack(track.id)
+                onDone()
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GhostButton("Cancel", onDone, Modifier.weight(1f))
+            PrimaryButton("Save", {
+                vm.editTrack(
+                    track.id,
+                    title.ifBlank { original.title },
+                    artist.ifBlank { original.artist },
+                    album.ifBlank { original.album }
+                )
+                onDone()
+            }, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun InfoField(label: String, value: String, onChange: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(label, color = InkMuted, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .glassFlat(RoundedCornerShape(16.dp))
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = { if (it.length <= 200) onChange(it.replace('\n', ' ')) },
+                singleLine = true,
+                textStyle = TextStyle(color = Ink, fontSize = 16.sp),
+                cursorBrush = SolidColor(Accent),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = label }
+            )
+        }
+    }
 }

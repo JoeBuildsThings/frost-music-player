@@ -13,21 +13,33 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.extractor.metadata.id3.InternalFrame
+import androidx.media3.extractor.metadata.id3.TextInformationFrame
+import androidx.media3.extractor.metadata.vorbis.VorbisComment
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.LibraryParams
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
-import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
+import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
+import com.joebuildsthings.frost.data.LibraryBuilder
 import com.joebuildsthings.frost.data.LibraryCache
 import com.joebuildsthings.frost.data.SessionStore
+import com.joebuildsthings.frost.data.UserStore
+import com.joebuildsthings.frost.data.applyEdits
 import com.joebuildsthings.frost.data.queueWindow
 import com.joebuildsthings.frost.widget.FrostWidgets
 import java.util.concurrent.Executors
@@ -36,11 +48,27 @@ private const val TAG = "FrostService"
 private const val SESSION_SAVE_INTERVAL_MS = 10_000L
 private const val MAX_SAVED_QUEUE_SIZE = 2000
 private const val MAX_ERROR_STREAK = 10
+private const val FADE_TICK_MS = 50L
+
+/** The library tree is rebuilt at most this often while a car screen browses it. */
+private const val TREE_MAX_AGE_MS = 30_000L
+
+/**
+ * Apps allowed to browse the whole library besides Frost itself and trusted system controllers.
+ * Any installed app can connect to an exported media service, and the song list is private.
+ */
+private val BROWSE_ALLOWLIST = setOf(
+    "com.google.android.projection.gearhead",
+    "com.google.android.carassistant",
+    "com.google.android.googlequicksearchbox",
+    "com.google.android.wearable.app",
+    "com.android.systemui"
+)
 
 @OptIn(UnstableApi::class)
-class PlaybackService : MediaSessionService() {
+class PlaybackService : MediaLibraryService() {
 
-    private var session: MediaSession? = null
+    private var session: MediaLibrarySession? = null
     private var exo: ExoPlayer? = null
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
@@ -54,6 +82,18 @@ class PlaybackService : MediaSessionService() {
     private var keepPlaying = PlaybackPrefs.KEEP_PLAYING_DEFAULT
     private var pausedForCall = false
     private var errorStreak = 0
+
+    // Volume shaping. The player volume is levelling gain times the fade, both 0 to 1.
+    private var gainMode = GainMode.OFF
+    private var levelVolume = 1f
+    private var fadeMs = 0L
+    private var fadeVolume = 1f
+    private var fadeInArmed = false
+
+    @Volatile
+    private var tree: TreeData? = null
+    @Volatile
+    private var treeBuiltAt = 0L
 
     // Sleep timer. Lives here, not in the UI, so it survives the app being closed.
     private var sleepEndAtWall = 0L
@@ -73,6 +113,14 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    private val fadeTick = object : Runnable {
+        override fun run() {
+            val player = exo ?: return
+            updateFade(player)
+            if (!destroying && fadeMs > 0L && player.isPlaying) handler.postDelayed(this, FADE_TICK_MS)
+        }
+    }
+
     private val sleepFire = Runnable {
         exo?.pause()
         clearSleep()
@@ -86,6 +134,19 @@ class PlaybackService : MediaSessionService() {
                 exo?.let { updateCallGuard(it) }
             }
             PlaybackPrefs.EQ_ON, PlaybackPrefs.EQ_LEVELS, PlaybackPrefs.BASS -> applyEffects()
+            PlaybackPrefs.SKIP_SILENCE -> exo?.skipSilenceEnabled = p.getBoolean(PlaybackPrefs.SKIP_SILENCE, false)
+            PlaybackPrefs.REPLAY_GAIN -> {
+                gainMode = p.getInt(PlaybackPrefs.REPLAY_GAIN, GainMode.OFF)
+                exo?.let { levelVolume = levelFor(it.currentTracks) }
+                applyVolume()
+            }
+            PlaybackPrefs.FADE_MS -> {
+                fadeMs = p.getInt(PlaybackPrefs.FADE_MS, 0).toLong().coerceAtLeast(0L)
+                fadeVolume = 1f
+                fadeInArmed = false
+                applyVolume()
+                exo?.let { restartFadeTick(it) }
+            }
         }
     }
 
@@ -94,6 +155,8 @@ class PlaybackService : MediaSessionService() {
         prefs = getSharedPreferences(PlaybackPrefs.FILE, MODE_PRIVATE)
         sessionStore = SessionStore(this)
         keepPlaying = prefs.getBoolean(PlaybackPrefs.KEEP_PLAYING, PlaybackPrefs.KEEP_PLAYING_DEFAULT)
+        gainMode = prefs.getInt(PlaybackPrefs.REPLAY_GAIN, GainMode.OFF)
+        fadeMs = prefs.getInt(PlaybackPrefs.FADE_MS, 0).toLong().coerceAtLeast(0L)
         callGuard = CallGuard(this, ::onCallStarted, ::onCallEnded)
 
         val player = ExoPlayer.Builder(this)
@@ -101,13 +164,12 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
+        player.skipSilenceEnabled = prefs.getBoolean(PlaybackPrefs.SKIP_SILENCE, false)
         exo = player
         prefs.registerOnSharedPreferenceChangeListener(prefListener)
         player.addListener(PlayerEvents(player))
         attachEffects(player.audioSessionId)
-        session = MediaSession.Builder(this, player)
-            .setCallback(SessionCallback())
-            .build()
+        session = MediaLibrarySession.Builder(this, player, LibraryCallback()).build()
         publishSleep()
     }
 
@@ -119,6 +181,32 @@ class PlaybackService : MediaSessionService() {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) errorStreak = 0
             rescheduleSleep()
+            restartFadeTick(player)
+        }
+
+        override fun onTracksChanged(tracks: Tracks) {
+            levelVolume = levelFor(tracks)
+            applyVolume()
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            // Only songs that follow on by themselves fade in. A skip starts at full volume.
+            fadeInArmed = fadeMs > 0L && (
+                reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+                    reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
+                )
+            updateFade(player)
+        }
+
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int
+        ) {
+            if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                fadeInArmed = false
+                updateFade(player)
+            }
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -157,6 +245,58 @@ class PlaybackService : MediaSessionService() {
             updatePeriodicSave(player)
             updateCallGuard(player)
         }
+    }
+
+    // ---------- volume levelling and fades ----------
+
+    /**
+     * Reads ReplayGain tags from the playing audio track. ExoPlayer reports tracks when the new
+     * song starts playing, so on gapless transitions the level can settle a moment late.
+     */
+    private fun levelFor(tracks: Tracks): Float {
+        if (gainMode == GainMode.OFF) return 1f
+        val tags = HashMap<String, String>()
+        for (group in tracks.groups) {
+            if (group.type != C.TRACK_TYPE_AUDIO || !group.isSelected) continue
+            for (i in 0 until group.length) {
+                if (!group.isTrackSelected(i)) continue
+                val metadata = group.getTrackFormat(i).metadata ?: continue
+                for (j in 0 until metadata.length()) {
+                    when (val entry = metadata.get(j)) {
+                        is TextInformationFrame -> {
+                            val name = entry.description
+                            if (entry.id == "TXXX" && name != null) tags[name] = entry.values.firstOrNull().orEmpty()
+                        }
+                        is VorbisComment -> tags[entry.key] = entry.value
+                        is InternalFrame -> tags[entry.description] = entry.text
+                    }
+                }
+            }
+        }
+        return ReplayGain.volumeFor(ReplayGain.pick(tags, gainMode))
+    }
+
+    private fun updateFade(player: Player) {
+        if (fadeMs <= 0L) {
+            fadeVolume = 1f
+        } else {
+            val duration = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+            val fadeOut = player.hasNextMediaItem() &&
+                player.repeatMode != Player.REPEAT_MODE_ONE &&
+                !(exo?.pauseAtEndOfMediaItems ?: false)
+            fadeVolume = fadeFactor(player.currentPosition, duration, fadeMs, fadeInArmed, fadeOut)
+            if (fadeInArmed && player.currentPosition >= fadeMs) fadeInArmed = false
+        }
+        applyVolume()
+    }
+
+    private fun restartFadeTick(player: Player) {
+        handler.removeCallbacks(fadeTick)
+        if (fadeMs > 0L && player.isPlaying && !destroying) handler.post(fadeTick)
+    }
+
+    private fun applyVolume() {
+        exo?.volume = (levelVolume * fadeVolume).coerceIn(0f, 1f)
     }
 
     // ---------- errors ----------
@@ -347,9 +487,75 @@ class PlaybackService : MediaSessionService() {
         bassBoost = null
     }
 
+    // ---------- library tree for Android Auto and other browsers ----------
+
+    /** Blocking. Builds the same filtered, edited library the app shows. */
+    private fun loadTree(): TreeData {
+        val now = SystemClock.elapsedRealtime()
+        tree?.let { if (now - treeBuiltAt < TREE_MAX_AGE_MS) return it }
+        val user = UserStore(this).load()
+        val raw = applyEdits(LibraryCache(this).load().orEmpty(), user.edits)
+        val library = LibraryBuilder.build(raw, user.excluded, user.minSeconds, user.sortMode)
+        val data = TreeData(library, user.favorites, user.recent, user.playlists)
+        tree = data
+        treeBuiltAt = now
+        return data
+    }
+
+    private fun <T> onIo(block: () -> T): ListenableFuture<T> {
+        val future = SettableFuture.create<T>()
+        io.execute {
+            try {
+                future.set(block())
+            } catch (e: Exception) {
+                future.setException(e)
+            }
+        }
+        return future
+    }
+
+    private fun canBrowse(controller: MediaSession.ControllerInfo): Boolean =
+        controller.packageName == packageName ||
+            controller.isTrusted ||
+            controller.packageName in BROWSE_ALLOWLIST
+
+    private fun BrowseNode.toMediaItem(): MediaItem {
+        val song = track
+        val meta = MediaMetadata.Builder()
+            .setTitle(title)
+            .setSubtitle(subtitle.ifEmpty { null })
+            .setIsBrowsable(song == null)
+            .setIsPlayable(song != null)
+        if (song != null) {
+            meta.setArtist(song.artist).setAlbumTitle(song.album).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+        } else {
+            meta.setMediaType(
+                when {
+                    id == LibraryTree.ALBUMS -> MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS
+                    id == LibraryTree.ARTISTS -> MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS
+                    id == LibraryTree.PLAYLISTS -> MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS
+                    id.startsWith("album/") -> MediaMetadata.MEDIA_TYPE_ALBUM
+                    id.startsWith("artist/") -> MediaMetadata.MEDIA_TYPE_ARTIST
+                    id == LibraryTree.SONGS -> MediaMetadata.MEDIA_TYPE_FOLDER_MIXED
+                    else -> MediaMetadata.MEDIA_TYPE_PLAYLIST
+                }
+            )
+        }
+        if (albumId > 0L) meta.setArtworkUri(albumArtUri(albumId))
+        return MediaItem.Builder().setMediaId(id).setMediaMetadata(meta.build()).build()
+    }
+
+    /** Turns any id a controller sends into a playable item with a URI the service built. */
+    private fun resolve(item: MediaItem, data: TreeData?): MediaItem? {
+        val id = LibraryTree.trackIdOf(item.mediaId) ?: return null
+        val known = data?.byId?.get(id)
+        return known?.toMediaItem(withUri = true)
+            ?: item.buildUpon().setMediaId(id.toString()).setUri(audioUriFor(id)).build()
+    }
+
     // ---------- lifecycle ----------
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         session?.player?.let { saveSession(it) }
@@ -362,6 +568,7 @@ class PlaybackService : MediaSessionService() {
         destroying = true
         handler.removeCallbacks(periodicSave)
         handler.removeCallbacks(sleepFire)
+        handler.removeCallbacks(fadeTick)
         callGuard.stop()
         prefs.unregisterOnSharedPreferenceChangeListener(prefListener)
         releaseEffects()
@@ -377,13 +584,13 @@ class PlaybackService : MediaSessionService() {
 
     // ---------- session callback ----------
 
-    private inner class SessionCallback : MediaSession.Callback {
+    private inner class LibraryCallback : MediaLibrarySession.Callback {
 
         override fun onConnect(
             session: MediaSession,
             controller: MediaSession.ControllerInfo
         ): MediaSession.ConnectionResult {
-            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
                 .add(FrostSession.SET_SLEEP)
                 .build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
@@ -406,28 +613,150 @@ class PlaybackService : MediaSessionService() {
             )
         }
 
+        override fun onGetLibraryRoot(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            params: LibraryParams?
+        ): ListenableFuture<LibraryResult<MediaItem>> {
+            if (!canBrowse(browser)) {
+                return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
+            }
+            // Drop the cached tree so a new browsing session sees fresh playlists and favorites.
+            treeBuiltAt = 0L
+            return Futures.immediateFuture(LibraryResult.ofItem(LibraryTree.root().toMediaItem(), params))
+        }
+
+        override fun onGetChildren(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+            if (!canBrowse(browser)) {
+                return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
+            }
+            return onIo {
+                val nodes = LibraryTree.children(parentId, loadTree())
+                if (nodes == null) {
+                    LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+                } else {
+                    val size = pageSize.coerceAtLeast(1).toLong()
+                    val from = (page.coerceAtLeast(0) * size).coerceAtMost(nodes.size.toLong()).toInt()
+                    val to = (from + size).coerceAtMost(nodes.size.toLong()).toInt()
+                    LibraryResult.ofItemList(nodes.subList(from, to).map { it.toMediaItem() }, params)
+                }
+            }
+        }
+
+        override fun onGetItem(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            mediaId: String
+        ): ListenableFuture<LibraryResult<MediaItem>> {
+            if (!canBrowse(browser)) {
+                return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
+            }
+            return onIo {
+                val node = LibraryTree.find(mediaId, loadTree())
+                if (node == null) LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+                else LibraryResult.ofItem(node.toMediaItem(), null)
+            }
+        }
+
+        override fun onSearch(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            params: LibraryParams?
+        ): ListenableFuture<LibraryResult<Void>> {
+            if (!canBrowse(browser)) {
+                return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
+            }
+            io.execute {
+                val count = LibraryTree.search(query, loadTree()).size
+                handler.post { this@PlaybackService.session?.notifySearchResultChanged(browser, query, count, params) }
+            }
+            return Futures.immediateFuture(LibraryResult.ofVoid())
+        }
+
+        override fun onGetSearchResult(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+            if (!canBrowse(browser)) {
+                return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
+            }
+            return onIo {
+                val nodes = LibraryTree.search(query, loadTree())
+                val size = pageSize.coerceAtLeast(1).toLong()
+                val from = (page.coerceAtLeast(0) * size).coerceAtMost(nodes.size.toLong()).toInt()
+                val to = (from + size).coerceAtMost(nodes.size.toLong()).toInt()
+                LibraryResult.ofItemList(nodes.subList(from, to).map { it.toMediaItem() }, params)
+            }
+        }
+
         /**
-         * Only numeric MediaStore ids are accepted and the URI is always rebuilt from the id.
-         * The service is exported, so any installed app can connect, and passing through a
-         * caller supplied URI would let it make Frost open arbitrary content or file URIs
-         * with Frost's storage permission.
+         * Only MediaStore ids are accepted and the URI is always rebuilt from the id. The
+         * service is exported, so any installed app can connect, and passing through a caller
+         * supplied URI would let it make Frost open arbitrary content or file URIs with Frost's
+         * storage permission. Browse ids such as "album/12|345" resolve to song 345.
          */
         override fun onAddMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>
         ): ListenableFuture<MutableList<MediaItem>> {
-            val resolved = mediaItems.mapNotNull { item ->
-                val id = item.mediaId.toLongOrNull() ?: return@mapNotNull null
-                item.buildUpon().setUri(audioUriFor(id)).build()
-            }.toMutableList()
-            return Futures.immediateFuture(resolved)
+            val needsTree = mediaItems.any { LibraryTree.containerOf(it.mediaId) != null }
+            if (!needsTree) {
+                return Futures.immediateFuture(mediaItems.mapNotNull { resolve(it, null) }.toMutableList())
+            }
+            return onIo {
+                val data = loadTree()
+                mediaItems.mapNotNull { resolve(it, data) }.toMutableList()
+            }
+        }
+
+        /**
+         * Tapping one song inside an album, artist or playlist on a car screen queues that whole
+         * list and starts at the tapped song, the way it works inside the app.
+         */
+        override fun onSetMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+            startIndex: Int,
+            startPositionMs: Long
+        ): ListenableFuture<MediaItemsWithStartPosition> {
+            val single = mediaItems.singleOrNull()
+            val container = single?.let { LibraryTree.containerOf(it.mediaId) }
+            val trackId = single?.let { LibraryTree.trackIdOf(it.mediaId) }
+            if (single == null || container == null || trackId == null || !canBrowse(controller)) {
+                return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
+            }
+            return onIo {
+                val data = loadTree()
+                val songs = LibraryTree.tracksOf(container, data).orEmpty()
+                val index = songs.indexOfFirst { it.id == trackId }
+                if (index < 0) {
+                    val item = resolve(single, data)
+                    MediaItemsWithStartPosition(listOfNotNull(item), 0, startPositionMs.coerceAtLeast(0L))
+                } else {
+                    val position = if (startPositionMs == C.TIME_UNSET) 0L else startPositionMs
+                    MediaItemsWithStartPosition(songs.map { it.toMediaItem(withUri = true) }, index, position)
+                }
+            }
         }
 
         /**
          * Rebuilds the last queue when play is pressed with nothing loaded: a Bluetooth or wired
-         * headset button, the lockscreen or Quick Settings resume card, or the home screen widget
-         * after the app process was killed.
+         * headset button, the lockscreen or Quick Settings resume card, a car screen, or the
+         * home screen widget after the app process was killed.
          */
         override fun onPlaybackResumption(
             mediaSession: MediaSession,
@@ -441,7 +770,9 @@ class PlaybackService : MediaSessionService() {
                         result.setException(UnsupportedOperationException("No saved queue to resume"))
                         return@execute
                     }
-                    val byId = LibraryCache(this@PlaybackService).load()?.associateBy { it.id }.orEmpty()
+                    val edits = UserStore(this@PlaybackService).load().edits
+                    val byId = applyEdits(LibraryCache(this@PlaybackService).load().orEmpty(), edits)
+                        .associateBy { it.id }
                     val items = saved.ids.map { id ->
                         byId[id]?.toMediaItem(withUri = true) ?: bareMediaItem(id)
                     }
