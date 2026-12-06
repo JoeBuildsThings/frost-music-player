@@ -51,4 +51,11 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        // Catches releases published while Frost was open, and finishes an install the
+        // user just allowed in Settings.
+        updates.onResume(this)
+    }
 }

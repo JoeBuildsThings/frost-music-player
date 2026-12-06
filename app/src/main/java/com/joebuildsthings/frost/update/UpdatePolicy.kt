@@ -6,7 +6,11 @@ data class Release(
     val version: AppVersion,
     val apkUrl: String,
     val pageUrl: String,
-    val notes: String
+    val notes: String,
+    /** Lowercase hex SHA 256 of the APK from GitHub's asset digest, when GitHub gives one. */
+    val sha256: String? = null,
+    /** APK size in bytes from the feed, 0 when unknown. Used for download progress. */
+    val size: Long = 0L
 )
 
 sealed interface UpdateDecision {

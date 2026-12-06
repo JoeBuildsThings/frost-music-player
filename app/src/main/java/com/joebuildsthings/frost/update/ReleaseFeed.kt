@@ -47,11 +47,15 @@ object ReleaseFeed {
             val version = AppVersion.parse(tag) ?: continue
             val assets = r.optJSONArray("assets") ?: continue
             var apk: String? = null
+            var sha256: String? = null
+            var size = 0L
             for (j in 0 until assets.length()) {
                 val a = assets.optJSONObject(j) ?: continue
                 val url = a.optString("browser_download_url")
                 if (a.optString("name").endsWith(".apk", ignoreCase = true) && isTrustedDownload(url, repo)) {
                     apk = url
+                    sha256 = parseSha256(a.optString("digest"))
+                    size = a.optLong("size", 0L).coerceAtLeast(0L)
                     break
                 }
             }
@@ -62,11 +66,19 @@ object ReleaseFeed {
                     apkUrl = apk ?: continue,
                     pageUrl = r.optString("html_url").takeIf { isTrustedPage(it, repo) }
                         ?: "https://github.com/$repo/releases",
-                    notes = r.optString("body").trim()
+                    notes = r.optString("body").trim(),
+                    sha256 = sha256,
+                    size = size
                 )
             )
         }
         return out
+    }
+
+    /** GitHub reports asset digests as "sha256:<64 hex chars>". Anything else is ignored. */
+    internal fun parseSha256(digest: String): String? {
+        val hex = digest.removePrefix("sha256:").lowercase()
+        return hex.takeIf { digest.startsWith("sha256:") && it.length == 64 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } }
     }
 
     internal fun isTrustedDownload(url: String, repo: String): Boolean =

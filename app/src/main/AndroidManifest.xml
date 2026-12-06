@@ -4,6 +4,10 @@
     <!-- Only used to check GitHub Releases for app updates. Nothing about the user or library is sent. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Lets Frost hand a downloaded update to Android's installer. Android still asks the user,
+         and only installs an APK signed with Frost's own key. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- Reading the music library -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
@@ -69,5 +73,16 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/frost_widget_large_info" />
         </receiver>
+
+        <!-- Shares a downloaded update with the package installer, nothing else. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
     </application>
 </manifest>
