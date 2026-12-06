@@ -260,7 +260,8 @@ object M3u {
         val byName = HashMap<String, Long>()
         paths.forEach { (id, p) ->
             byPath[p.lowercase()] = id
-            byName.putIfAbsent(fileName(p).lowercase(), id)
+            val name = fileName(p).lowercase()
+            if (name !in byName) byName[name] = id
         }
         val matcher = TrackMatcher(library)
         val out = ArrayList<Long>()
