@@ -49,7 +49,8 @@ object UpdateInstaller {
             if (conn.responseCode != HttpURLConnection.HTTP_OK) {
                 throw IOException("Download returned HTTP ${conn.responseCode}")
             }
-            val total = conn.contentLengthLong.takeIf { it > 0 } ?: release.size
+            // contentLength, not contentLengthLong, which needs Android 7. An APK never nears 2 GB.
+            val total = conn.contentLength.toLong().takeIf { it > 0 } ?: release.size
             if (total > MAX_BYTES) throw IOException("Update file is unexpectedly large")
 
             val digest = MessageDigest.getInstance("SHA-256")
