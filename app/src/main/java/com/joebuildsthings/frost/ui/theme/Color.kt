@@ -29,54 +29,54 @@ class FrostPalette(
     val scrim: Color
 )
 
-// Frost: cold daylight gradient, icy colour fields behind translucent glass.
-// Album art colours replace the blobs while a song plays (see dynamicGlow).
+// Ink neutral ramp from the design direction: quiet surfaces, one frost accent used rarely.
+// The blob fields stay for source compatibility but are transparent, so nothing glows.
 val LightPalette = FrostPalette(
     dark = false,
-    bgTop = Color(0xFFE6F0FF),
-    bgBottom = Color(0xFFF7FAFF),
-    blobBlue = Color(0xFF9CC2FF),
-    blobMint = Color(0xFFA6E8F2),
-    blobPeach = Color(0xFFC9C6FF),
-    blobSky = Color(0xFFB4DCFF),
-    ink = Color(0xFF0E1726),
-    inkMuted = Color(0xFF556274),
-    accent = Color(0xFF2468E8),
-    accentTint = Color(0x1F2468E8),
-    glassTop = Color(0xC7FFFFFF),
-    glassBottom = Color(0x70FFFFFF),
-    flatTop = Color(0xB8FFFFFF),
-    flatBottom = Color(0x5CFFFFFF),
-    glassFlat = Color(0x9EFFFFFF),
-    edgeStrong = Color(0xFFFFFFFF),
-    edgeFade = Color(0x99FFFFFF),
-    shadow = Color(0x2E1E3A66),
-    surface = Color(0xF7FFFFFF),
-    scrim = Color(0x61FFFFFF)
+    bgTop = Color(0xFFF5F7FA),
+    bgBottom = Color(0xFFF5F7FA),
+    blobBlue = Color.Transparent,
+    blobMint = Color.Transparent,
+    blobPeach = Color.Transparent,
+    blobSky = Color.Transparent,
+    ink = Color(0xFF111827),
+    inkMuted = Color(0xFF4B5565),
+    accent = Color(0xFF1D5F99),
+    accentTint = Color(0x1F1D5F99),
+    glassTop = Color(0xFFFFFFFF),
+    glassBottom = Color(0xFFFFFFFF),
+    flatTop = Color(0xFFFFFFFF),
+    flatBottom = Color(0xFFFFFFFF),
+    glassFlat = Color(0xFFFFFFFF),
+    edgeStrong = Color(0x14111827),
+    edgeFade = Color(0x14111827),
+    shadow = Color(0x14111827),
+    surface = Color(0xFFFFFFFF),
+    scrim = Color(0xF0F5F7FA)
 )
 
 val DarkPalette = FrostPalette(
     dark = true,
-    bgTop = Color(0xFF070D1A),
-    bgBottom = Color(0xFF0D1828),
-    blobBlue = Color(0xFF2F5FC4),
-    blobMint = Color(0xFF1F8FA8),
-    blobPeach = Color(0xFF5A4FB8),
-    blobSky = Color(0xFF2C7FC0),
-    ink = Color(0xFFF1F5FB),
-    inkMuted = Color(0xFFA3B0C4),
-    accent = Color(0xFF5B9BFF),
-    accentTint = Color(0x335B9BFF),
-    glassTop = Color(0x38FFFFFF),
-    glassBottom = Color(0x14FFFFFF),
-    flatTop = Color(0x2EFFFFFF),
-    flatBottom = Color(0x12FFFFFF),
-    glassFlat = Color(0x26FFFFFF),
-    edgeStrong = Color(0x80FFFFFF),
-    edgeFade = Color(0x1FFFFFFF),
-    shadow = Color(0x66000000),
-    surface = Color(0xF2192335),
-    scrim = Color(0x80000000)
+    bgTop = Color(0xFF0B0D14),
+    bgBottom = Color(0xFF0B0D14),
+    blobBlue = Color.Transparent,
+    blobMint = Color.Transparent,
+    blobPeach = Color.Transparent,
+    blobSky = Color.Transparent,
+    ink = Color(0xFFEEF0F5),
+    inkMuted = Color(0xFFA3A9B8),
+    accent = Color(0xFF3B8BD4),
+    accentTint = Color(0x293B8BD4),
+    glassTop = Color(0xFF11141C),
+    glassBottom = Color(0xFF11141C),
+    flatTop = Color(0xFF11141C),
+    flatBottom = Color(0xFF11141C),
+    glassFlat = Color(0xFF11141C),
+    edgeStrong = Color(0x14EEF0F5),
+    edgeFade = Color(0x14EEF0F5),
+    shadow = Color(0x33000000),
+    surface = Color(0xFF1A1E28),
+    scrim = Color(0xF00B0D14)
 )
 
 val LocalPalette = staticCompositionLocalOf { LightPalette }
