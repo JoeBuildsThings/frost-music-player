@@ -1,5 +1,6 @@
 package com.joebuildsthings.frost.ui
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
@@ -34,13 +35,16 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,7 +89,8 @@ fun NowPlayingScreen(vm: FrostViewModel, glowColors: List<Color>?, onBack: () ->
     val track = vm.current
     val context = LocalContext.current
     val dark = LocalPalette.current.dark
-    var showQueue by remember { mutableStateOf(false) }
+    // What fills the middle of the screen: the turntable, the lyrics or the queue.
+    var mode by rememberSaveable { mutableIntStateOf(MODE_DISC) }
     var showSleep by remember { mutableStateOf(false) }
     var position by remember { mutableLongStateOf(0L) }
     var scrubbing by remember { mutableStateOf(false) }
@@ -146,8 +151,19 @@ fun NowPlayingScreen(vm: FrostViewModel, glowColors: List<Color>?, onBack: () ->
                     textAlign = TextAlign.Center
                 )
             }
-            IconButton(onClick = { showQueue = !showQueue }) {
-                Icon(FrostIcons.QueueMusic, contentDescription = "Queue", tint = if (showQueue) Ink else InkMuted)
+            IconButton(onClick = { mode = if (mode == MODE_LYRICS) MODE_DISC else MODE_LYRICS }) {
+                Icon(
+                    FrostIcons.Lyrics,
+                    contentDescription = if (mode == MODE_LYRICS) "Hide lyrics" else "Lyrics",
+                    tint = if (mode == MODE_LYRICS) Ink else InkMuted
+                )
+            }
+            IconButton(onClick = { mode = if (mode == MODE_QUEUE) MODE_DISC else MODE_QUEUE }) {
+                Icon(
+                    FrostIcons.QueueMusic,
+                    contentDescription = if (mode == MODE_QUEUE) "Hide queue" else "Queue",
+                    tint = if (mode == MODE_QUEUE) Ink else InkMuted
+                )
             }
         }
 
@@ -158,15 +174,22 @@ fun NowPlayingScreen(vm: FrostViewModel, glowColors: List<Color>?, onBack: () ->
                 .padding(horizontal = 24.dp),
             contentAlignment = Alignment.Center
         ) {
-            if (showQueue) {
-                QueueList(vm)
-            } else {
-                Turntable(
-                    track = track,
-                    playing = vm.playWhenReady,
-                    fraction = fraction,
-                    onToggle = { if (canPlay) vm.togglePlay() }
-                )
+            Crossfade(targetState = mode, animationSpec = tween(280), label = "nowPlayingMode") { m ->
+                when (m) {
+                    MODE_QUEUE -> QueueList(vm)
+                    MODE_LYRICS -> {
+                        val clock = remember(track?.id) { EntranceClock() }
+                        CompositionLocalProvider(LocalEntrance provides clock) {
+                            LyricsPanel(vm, track)
+                        }
+                    }
+                    else -> Turntable(
+                        track = track,
+                        playing = vm.playWhenReady,
+                        fraction = fraction,
+                        onToggle = { if (canPlay) vm.togglePlay() }
+                    )
+                }
             }
         }
 
@@ -315,6 +338,10 @@ fun NowPlayingScreen(vm: FrostViewModel, glowColors: List<Color>?, onBack: () ->
         }
     }
 }
+
+private const val MODE_DISC = 0
+private const val MODE_LYRICS = 1
+private const val MODE_QUEUE = 2
 
 /** The liner note: track number, album and how often this song was played. */
 private fun linerNote(track: Track, plays: Int): String = buildList {

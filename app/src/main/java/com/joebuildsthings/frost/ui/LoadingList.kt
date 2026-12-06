@@ -1,11 +1,5 @@
 package com.joebuildsthings.frost.ui
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,19 +14,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.joebuildsthings.frost.ui.theme.LocalPalette
 import com.joebuildsthings.frost.ui.theme.glassFlat
 
 private const val ROWS = 9
@@ -43,21 +32,7 @@ private const val ROWS = 9
  */
 @Composable
 fun FrostLoadingList(topPad: Dp, modifier: Modifier = Modifier) {
-    val dark = LocalPalette.current.dark
-    val transition = rememberInfiniteTransition(label = "frostLoading")
-    val sweep by transition.animateFloat(
-        initialValue = -1f,
-        targetValue = 2f,
-        animationSpec = infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart),
-        label = "sweep"
-    )
-    val base = Color.White.copy(alpha = if (dark) 0.08f else 0.55f)
-    val shine = Color.White.copy(alpha = if (dark) 0.22f else 0.95f)
-    val bar = Brush.linearGradient(
-        colors = listOf(base, shine, base),
-        start = Offset(sweep * 900f, 0f),
-        end = Offset(sweep * 900f + 450f, 120f)
-    )
+    val bar = frostSweepBrush()
 
     Column(
         modifier
@@ -71,6 +46,7 @@ fun FrostLoadingList(topPad: Dp, modifier: Modifier = Modifier) {
             Row(
                 Modifier
                     .fillMaxWidth()
+                    .entering(rememberEntrance())
                     .alpha(1f - i * 0.09f)
                     .glassFlat(RoundedCornerShape(18.dp))
                     .padding(10.dp),

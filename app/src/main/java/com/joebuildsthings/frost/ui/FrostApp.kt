@@ -59,6 +59,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -329,8 +330,13 @@ private fun Shell(
     // frosted placeholder list shows and the real list fades in over it.
     Crossfade(targetState = vm.scanned, animationSpec = tween(320), label = "library") { ready ->
     Box(Modifier.fillMaxSize()) {
+        // A fresh clock for the placeholders and another for the real list, so each settles
+        // in row by row when it first appears.
+        val loadingClock = remember { EntranceClock() }
         if (!ready) {
-            FrostLoadingList(topPad)
+            CompositionLocalProvider(LocalEntrance provides loadingClock) {
+                FrostLoadingList(topPad)
+            }
         } else {
             val pullState = rememberPullToRefreshState()
             PullToRefreshBox(
@@ -348,12 +354,15 @@ private fun Shell(
                 }
             ) {
             Crossfade(targetState = tab, animationSpec = tween(220), label = "tabs") { t ->
+                val tabClock = remember { EntranceClock() }
+                CompositionLocalProvider(LocalEntrance provides tabClock) {
                 when (t) {
                     0 -> SongsPage(vm, songsState, bottomPad, topPad)
                     1 -> AlbumsPage(vm, albumsState, bottomPad, topPad, onPush)
                     2 -> ArtistsPage(vm, artistsState, bottomPad, topPad, onPush)
                     3 -> FoldersPage(vm, foldersState, bottomPad, topPad, onPush)
                     else -> PlaylistsPage(vm, playlistsState, bottomPad, topPad, onPush)
+                }
                 }
             }
             }
@@ -412,6 +421,8 @@ private fun OverlayHost(
     onPush: (Overlay) -> Unit,
     onBack: () -> Unit
 ) {
+    val clock = remember(overlay) { EntranceClock() }
+    CompositionLocalProvider(LocalEntrance provides clock) {
     Box(Modifier.fillMaxSize()) {
         when (overlay) {
             is Overlay.Detail -> DetailScreen(overlay.source, vm, bottomPad, onBack)
@@ -419,6 +430,7 @@ private fun OverlayHost(
             Overlay.Settings -> SettingsScreen(vm, bottomPad, onBack)
             Overlay.NowPlaying -> NowPlayingScreen(vm, glowColors, onBack)
         }
+    }
     }
 }
 

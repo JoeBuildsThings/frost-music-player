@@ -10,6 +10,8 @@ import com.joebuildsthings.frost.data.Track
 
 private val ALBUM_ART_BASE: Uri = Uri.parse("content://media/external/audio/albumart")
 
+fun albumArtUri(albumId: Long): Uri = ContentUris.withAppendedId(ALBUM_ART_BASE, albumId)
+
 fun audioUriFor(id: Long): Uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
 
 /**
@@ -21,8 +23,11 @@ fun Track.toMediaItem(withUri: Boolean = false): MediaItem {
         .setTitle(title)
         .setArtist(artist)
         .setAlbumTitle(album)
+        .setIsBrowsable(false)
+        .setIsPlayable(true)
+        .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
         .setExtras(Bundle().apply { putLong(FrostSession.EXTRA_ALBUM_ID, albumId) })
-    if (albumId > 0L) meta.setArtworkUri(ContentUris.withAppendedId(ALBUM_ART_BASE, albumId))
+    if (albumId > 0L) meta.setArtworkUri(albumArtUri(albumId))
     val builder = MediaItem.Builder()
         .setMediaId(id.toString())
         .setMediaMetadata(meta.build())
