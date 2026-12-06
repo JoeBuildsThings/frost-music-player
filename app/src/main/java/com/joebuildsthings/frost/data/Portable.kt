@@ -219,7 +219,7 @@ object M3u {
         var duration: Int? = null
         var title: String? = null
         var artist: String? = null
-        text.removePrefix("﻿").lineSequence().forEach { raw ->
+        text.removePrefix("\uFEFF").lineSequence().forEach { raw ->
             val line = raw.trim()
             when {
                 line.isEmpty() -> Unit
