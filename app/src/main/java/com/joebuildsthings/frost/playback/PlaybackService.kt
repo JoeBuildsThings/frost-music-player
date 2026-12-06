@@ -734,6 +734,16 @@ class PlaybackService : MediaLibraryService() {
             startPositionMs: Long
         ): ListenableFuture<MediaItemsWithStartPosition> {
             val single = mediaItems.singleOrNull()
+            // A voice request arrives as an item with only a search query.
+            val query = single?.requestMetadata?.searchQuery
+            if (single != null && single.mediaId.isEmpty() && query != null && canBrowse(controller)) {
+                return onIo {
+                    val data = loadTree()
+                    val found = LibraryTree.search(query, data, limit = 200).mapNotNull { it.track }
+                    val songs = found.ifEmpty { data.library.tracks.shuffled() }
+                    MediaItemsWithStartPosition(songs.map { it.toMediaItem(withUri = true) }, 0, 0L)
+                }
+            }
             val container = single?.let { LibraryTree.containerOf(it.mediaId) }
             val trackId = single?.let { LibraryTree.trackIdOf(it.mediaId) }
             if (single == null || container == null || trackId == null || !canBrowse(controller)) {

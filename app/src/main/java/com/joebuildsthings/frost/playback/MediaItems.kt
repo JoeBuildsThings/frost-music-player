@@ -4,8 +4,10 @@ import android.content.ContentUris
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
+import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.util.UnstableApi
 import com.joebuildsthings.frost.data.Track
 
 private val ALBUM_ART_BASE: Uri = Uri.parse("content://media/external/audio/albumart")
@@ -18,6 +20,7 @@ fun audioUriFor(id: Long): Uri = ContentUris.withAppendedId(MediaStore.Audio.Med
  * Builds the MediaItem for a track. Controllers send items without a URI and the service
  * resolves it from the numeric media id, see PlaybackService.onAddMediaItems.
  */
+@OptIn(UnstableApi::class)
 fun Track.toMediaItem(withUri: Boolean = false): MediaItem {
     val meta = MediaMetadata.Builder()
         .setTitle(title)
