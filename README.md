@@ -2,7 +2,7 @@
 
 # Frost Music Player
 
-**Your offline music, with synced lyrics, Android Auto and a 2 MB install.**
+**Your offline music, with synced lyrics, Android Auto and an install under 3 MB.**
 
 No accounts, no ads, no tracking. Plays what is already on your phone.
 
