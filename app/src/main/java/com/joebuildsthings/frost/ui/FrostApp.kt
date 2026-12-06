@@ -51,7 +51,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
@@ -326,18 +325,12 @@ private fun Shell(
     playlistsState: LazyListState,
     onPush: (Overlay) -> Unit
 ) {
+    // Cached libraries load in well under a second, so instead of a "Scanning" card the
+    // frosted placeholder list shows and the real list fades in over it.
+    Crossfade(targetState = vm.scanned, animationSpec = tween(320), label = "library") { ready ->
     Box(Modifier.fillMaxSize()) {
-        if (!vm.scanned) {
-            StateCard(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = topPad),
-                icon = FrostIcons.MusicNote,
-                title = "Scanning",
-                body = "One moment."
-            ) {
-                CircularProgressIndicator(color = Accent, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
-            }
+        if (!ready) {
+            FrostLoadingList(topPad)
         } else {
             val pullState = rememberPullToRefreshState()
             PullToRefreshBox(
@@ -365,6 +358,7 @@ private fun Shell(
             }
             }
         }
+    }
     }
 }
 
