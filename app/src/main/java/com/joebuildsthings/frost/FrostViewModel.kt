@@ -38,7 +38,6 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -168,9 +167,6 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         loadEq()
         prefs().registerOnSharedPreferenceChangeListener(prefsListener)
         viewModelScope.launch {
-            // Read the library cache alongside user data instead of after it, so the
-            // cached list is on screen sooner on slow phones.
-            val cachedLoad = async(Dispatchers.IO) { libraryCache.load() }
             val data = withContext(Dispatchers.IO) { store.load() }
             favorites = data.favorites
             playlists = data.playlists
@@ -181,7 +177,7 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
             sortMode = data.sortMode
             userReady.complete(Unit)
 
-            val cached = cachedLoad.await()
+            val cached = withContext(Dispatchers.IO) { libraryCache.load() }
             if (cached != null && cached.isNotEmpty() && !scanned) {
                 rawTracks = cached
                 byId = cached.associateBy { it.id }
