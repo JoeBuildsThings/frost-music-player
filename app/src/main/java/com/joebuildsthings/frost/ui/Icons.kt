@@ -26,7 +26,7 @@ object FrostIcons {
         )
     }
     val Lyrics: ImageVector by lazy {
-        glyph("Lyrics", "M3 6h12v2H3z M3 10h12v2H3z M3 14h8v2H3z M19 4h4v3h-2v9.5a2.5 2.5 0 1 1-2-2.45z")
+        glyph("Lyrics", "M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z M17 11a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.93V21h2v-3.07A7 7 0 0 0 19 11z")
     }
     val Play: ImageVector by lazy { glyph("Play", "M8 5 L8 19 L19 12 Z") }
     val Pause: ImageVector by lazy { glyph("Pause", "M6 5 L10 5 L10 19 L6 19 Z M14 5 L18 5 L18 19 L14 19 Z") }
