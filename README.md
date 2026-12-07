@@ -20,7 +20,7 @@ No accounts, no ads, no tracking. Plays what is already on your phone.
 ## Why Frost
 
 * **Opens straight to your music.** Your library loads from a saved copy instead of rescanning the phone on every launch.
-* **Sings along with you.** Lyrics scroll with the song, the line being sung stays sharp and the rest softly blurs. Tap any line to jump to it.
+* **Lyrics that follow the song.** Lyrics scroll with the song, the line being sung stays sharp and the rest softly blurs. Tap any line to jump to it.
 * **Keeps your library safe.** One backup file carries favorites, playlists, play counts and settings to a new phone, even after a factory reset.
 
 ## Listening
@@ -90,5 +90,13 @@ cd frost-music-player
 ```
 
 Release signing reads `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` from the environment or a git ignored `keystore.properties`. CI publishes signed builds only from `v*` tags and refuses to publish without the key.
+
+## Licence
+
+Copyright 2026 Adebiyi Joseph Ayomide.
+
+Frost is free software under the **[GNU General Public License v3.0](LICENSE)**. You may use, study, change and share it. If you publish a changed version, it must stay open source under the same licence.
+
+The IBM Plex fonts are under the SIL Open Font License, see `licenses/OFL-IBMPlex.txt`.
 
 Built by **[JoeBuildsThings](https://github.com/JoeBuildsThings)**.
