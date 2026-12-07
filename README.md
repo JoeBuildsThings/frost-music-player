@@ -97,6 +97,4 @@ Copyright 2026 Adebiyi Joseph Ayomide.
 
 Frost is free software under the **[GNU General Public License v3.0](LICENSE)**. You may use, study, change and share it. If you publish a changed version, it must stay open source under the same licence.
 
-The IBM Plex fonts are under the SIL Open Font License, see `licenses/OFL-IBMPlex.txt`.
-
 Built by **[JoeBuildsThings](https://github.com/JoeBuildsThings)**.

@@ -29,44 +29,42 @@ class FrostPalette(
     val scrim: Color
 )
 
-// Frost: cold daylight gradient, icy colour fields behind translucent glass.
-// Album art colours replace the blobs while a song plays (see dynamicGlow).
 val LightPalette = FrostPalette(
     dark = false,
-    bgTop = Color(0xFFE6F0FF),
-    bgBottom = Color(0xFFF7FAFF),
-    blobBlue = Color(0xFF9CC2FF),
-    blobMint = Color(0xFFA6E8F2),
-    blobPeach = Color(0xFFC9C6FF),
-    blobSky = Color(0xFFB4DCFF),
+    bgTop = Color(0xFFEAF2FF),
+    bgBottom = Color(0xFFFCF9F4),
+    blobBlue = Color(0xFF8EB8FF),
+    blobMint = Color(0xFF8FE3C8),
+    blobPeach = Color(0xFFFFB98F),
+    blobSky = Color(0xFFA5D8FF),
     ink = Color(0xFF0E1726),
-    inkMuted = Color(0xFF556274),
-    accent = Color(0xFF2468E8),
-    accentTint = Color(0x1F2468E8),
-    glassTop = Color(0xC7FFFFFF),
-    glassBottom = Color(0x70FFFFFF),
-    flatTop = Color(0xB8FFFFFF),
-    flatBottom = Color(0x5CFFFFFF),
-    glassFlat = Color(0x9EFFFFFF),
+    inkMuted = Color(0xFF566376),
+    accent = Color(0xFF1F6BFF),
+    accentTint = Color(0x1F1F6BFF),
+    glassTop = Color(0xC2FFFFFF),
+    glassBottom = Color(0x6BFFFFFF),
+    flatTop = Color(0xB3FFFFFF),
+    flatBottom = Color(0x59FFFFFF),
+    glassFlat = Color(0x99FFFFFF),
     edgeStrong = Color(0xFFFFFFFF),
     edgeFade = Color(0x99FFFFFF),
-    shadow = Color(0x2E1E3A66),
+    shadow = Color(0x331E3A66),
     surface = Color(0xF7FFFFFF),
     scrim = Color(0x61FFFFFF)
 )
 
 val DarkPalette = FrostPalette(
     dark = true,
-    bgTop = Color(0xFF070D1A),
-    bgBottom = Color(0xFF0D1828),
-    blobBlue = Color(0xFF2F5FC4),
-    blobMint = Color(0xFF1F8FA8),
-    blobPeach = Color(0xFF5A4FB8),
-    blobSky = Color(0xFF2C7FC0),
-    ink = Color(0xFFF1F5FB),
-    inkMuted = Color(0xFFA3B0C4),
-    accent = Color(0xFF5B9BFF),
-    accentTint = Color(0x335B9BFF),
+    bgTop = Color(0xFF0B1220),
+    bgBottom = Color(0xFF111A2B),
+    blobBlue = Color(0xFF3A6FE0),
+    blobMint = Color(0xFF2AA98C),
+    blobPeach = Color(0xFFC9703A),
+    blobSky = Color(0xFF3590C8),
+    ink = Color(0xFFF1F5F9),
+    inkMuted = Color(0xFFA3B0C2),
+    accent = Color(0xFF3F7FF2),
+    accentTint = Color(0x333F7FF2),
     glassTop = Color(0x38FFFFFF),
     glassBottom = Color(0x14FFFFFF),
     flatTop = Color(0x2EFFFFFF),
@@ -75,7 +73,7 @@ val DarkPalette = FrostPalette(
     edgeStrong = Color(0x80FFFFFF),
     edgeFade = Color(0x1FFFFFFF),
     shadow = Color(0x66000000),
-    surface = Color(0xF2192335),
+    surface = Color(0xF21B2433),
     scrim = Color(0x80000000)
 )
 
