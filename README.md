@@ -98,3 +98,5 @@ Copyright 2026 Adebiyi Joseph Ayomide.
 Frost is free software under the **[GNU General Public License v3.0](LICENSE)**. You may use, study, change and share it. If you publish a changed version, it must stay open source under the same licence.
 
 Built by **[JoeBuildsThings](https://github.com/JoeBuildsThings)**.
+
+
