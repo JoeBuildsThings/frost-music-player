@@ -139,8 +139,8 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.10.1")
     implementation("androidx.media3:media3-extractor:1.10.1")
     implementation("androidx.media3:media3-session:1.10.1")
-    implementation("com.google.guava:guava:33.4.8-android")
-    implementation("dev.chrisbanes.haze:haze:1.7.0")
+    implementation("com.google.guava:guava:33.8.0-android")
+    implementation("dev.chrisbanes.haze:haze:1.7.3")
 
     testImplementation("junit:junit:4.13.2")
     // android.jar only has stubs for org.json; the real implementation for JVM tests.
