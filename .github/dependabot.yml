@@ -24,3 +24,16 @@ updates:
       github-actions:
         patterns: [ "*" ]
     open-pull-requests-limit: 1
+
+  - package-ecosystem: npm
+    directory: "/site"
+    schedule:
+      interval: weekly
+    groups:
+      site-dependencies:
+        patterns: [ "*" ]
+        update-types: [ "minor", "patch" ]
+    ignore:
+      - dependency-name: "*"
+        update-types: [ "version-update:semver-major" ]
+    open-pull-requests-limit: 1

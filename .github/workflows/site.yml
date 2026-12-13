@@ -1,0 +1,69 @@
+name: Website
+
+# Checks the site in site/ on every change: type check, build, then Lighthouse against the
+# built pages with hard limits. Vercel deploys main and previews from its own Git
+# integration; a red run here means the deploy should not be trusted.
+on:
+  push:
+    branches: [ main ]
+    paths: [ "site/**", ".github/workflows/site.yml" ]
+  pull_request:
+    branches: [ main ]
+    paths: [ "site/**", ".github/workflows/site.yml" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: site
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Audit dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Type check
+        run: npx astro check
+
+      - name: Build
+        run: npm run build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: House rules
+        run: |
+          # No gradients, decorative side borders or dashes in what ships.
+          ! grep -rEn "linear-gradient|radial-gradient|background-clip: ?text|border-left: ?[3-9]px" src --include=*.astro --include=*.css
+          ! grep -rnF -e "—" -e "–" src --include=*.astro
+
+      - name: Lighthouse
+        run: npx --yes @lhci/cli@0.17.0 autorun
+
+      - name: Keep the Lighthouse report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: lighthouse
+          path: site/.lighthouseci
+          retention-days: 14
+          if-no-files-found: ignore

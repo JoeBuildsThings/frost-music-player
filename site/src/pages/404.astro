@@ -1,0 +1,17 @@
+---
+import Base from '../layouts/Base.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+---
+<Base title="Page not found | Frost Music Player" description="This address has nothing on it. Head back to Frost Music Player to download the app or read how it handles your data." path="/404" noindex>
+  <Header />
+  <main id="main" class="mx-auto flex min-h-[60dvh] max-w-[1200px] flex-col justify-center px-4 py-24 sm:px-8">
+    <p class="font-display text-[clamp(6rem,20vw,12rem)] leading-none" aria-hidden="true">
+      0:00 <span class="text-text-muted">/</span> 4:04
+    </p>
+    <h1 class="mt-6 text-[clamp(2.5rem,5.5vw,4rem)] leading-none">Nothing is playing at this address</h1>
+    <p class="mt-6 max-w-[48ch] text-lead text-text-muted">The page may have moved, or the link was mistyped.</p>
+    <p class="mt-8"><a class="link inline-flex min-h-11 items-center text-lead" href="/">Back to Frost</a></p>
+  </main>
+  <Footer />
+</Base>

@@ -9,8 +9,12 @@ on:
     tags: [ "v*" ]
     paths-ignore:
       - "**.md"
+      - "site/**"
+      - ".github/workflows/site.yml"
   pull_request:
     branches: [ main ]
+    paths-ignore:
+      - "site/**"
   workflow_dispatch:
 
 permissions:

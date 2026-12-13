@@ -1,0 +1,29 @@
+{
+  "name": "frost-site",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "shots": "node scripts/render-shots.mjs && node scripts/render-brand.mjs"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "^3.7.8",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.5.1",
+    "qrcode": "^1.5.4",
+    "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@fontsource/roboto": "^5.3.1",
+    "@types/qrcode": "^1.5.6",
+    "sharp": "^0.35.6",
+    "typescript": "^6.0.3"
+  }
+}
