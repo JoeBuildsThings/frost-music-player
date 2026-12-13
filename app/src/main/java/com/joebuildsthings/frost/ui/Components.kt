@@ -89,6 +89,7 @@ import com.joebuildsthings.frost.FrostViewModel
 import com.joebuildsthings.frost.playback.FrostSession
 import com.joebuildsthings.frost.data.ArtCache
 import com.joebuildsthings.frost.data.Track
+import com.joebuildsthings.frost.ui.theme.OnAccent
 import com.joebuildsthings.frost.ui.theme.Accent
 import com.joebuildsthings.frost.ui.theme.AccentTint
 import com.joebuildsthings.frost.ui.theme.GlassEdgeFade
@@ -175,7 +176,7 @@ fun IconCircle(
         Icon(
             icon,
             contentDescription = description,
-            tint = if (active) Color.White else Ink,
+            tint = if (active) OnAccent else Ink,
             modifier = Modifier.size(size / 2)
         )
     }
@@ -195,10 +196,10 @@ fun PrimaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Modif
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            Icon(icon, contentDescription = null, tint = OnAccent, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = OnAccent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -588,7 +589,7 @@ fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
     ) {
         Text(
             label,
-            color = if (selected) Color.White else Ink,
+            color = if (selected) OnAccent else Ink,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium
         )
@@ -704,7 +705,7 @@ fun TextCircle(
     ) {
         Text(
             label,
-            color = if (active) Color.White else Ink,
+            color = if (active) OnAccent else Ink,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1

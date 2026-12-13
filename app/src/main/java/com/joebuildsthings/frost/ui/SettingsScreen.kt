@@ -47,12 +47,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.joebuildsthings.frost.BuildConfig
 import com.joebuildsthings.frost.FrostViewModel
+import com.joebuildsthings.frost.appearance.ThemeId
 import com.joebuildsthings.frost.playback.GainMode
 import com.joebuildsthings.frost.ui.theme.Accent
 import com.joebuildsthings.frost.ui.theme.AccentTint
 import com.joebuildsthings.frost.ui.theme.Ink
 import com.joebuildsthings.frost.ui.theme.InkMuted
+import com.joebuildsthings.frost.ui.theme.OnAccent
 import com.joebuildsthings.frost.ui.theme.glass
 import com.joebuildsthings.frost.ui.theme.glassFlat
 
@@ -111,9 +114,9 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
             checked = checked,
             onCheckedChange = null,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
+                checkedThumbColor = OnAccent,
                 checkedTrackColor = Accent,
-                uncheckedThumbColor = Color.White,
+                uncheckedThumbColor = OnAccent,
                 uncheckedTrackColor = AccentTint
             )
         )
@@ -185,7 +188,14 @@ fun SettingsScreen(vm: FrostViewModel, bottomPad: Dp, onBack: () -> Unit) {
         ) {
             item(key = "appearance") {
                 SettingsCard("Appearance") {
-                    SwitchRow("Dark mode", vm.darkMode) { vm.updateDarkMode(it) }
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        ThemeId.entries.forEach { id ->
+                            ThemeSwatch(id, id == vm.theme) { vm.updateTheme(id) }
+                        }
+                    }
                 }
             }
             item(key = "playback") {
@@ -337,12 +347,19 @@ fun SettingsScreen(vm: FrostViewModel, bottomPad: Dp, onBack: () -> Unit) {
                         checked = hidden,
                         onCheckedChange = { vm.setFolderHidden(folder.path, it) },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
+                            checkedThumbColor = OnAccent,
                             checkedTrackColor = Accent,
-                            uncheckedThumbColor = Color.White,
+                            uncheckedThumbColor = OnAccent,
                             uncheckedTrackColor = AccentTint
                         )
                     )
+                }
+            }
+            if (BuildConfig.SUPPORT_URL.isNotBlank()) {
+                item(key = "support") {
+                    SettingsCard("Support Frost") {
+                        GhostButton("Buy me a coffee", { uriHandler.openUri(BuildConfig.SUPPORT_URL) }, Modifier.fillMaxWidth())
+                    }
                 }
             }
             item(key = "github") {

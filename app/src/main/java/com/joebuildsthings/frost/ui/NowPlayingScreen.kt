@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import com.joebuildsthings.frost.FrostViewModel
 import com.joebuildsthings.frost.data.Track
+import com.joebuildsthings.frost.ui.theme.OnAccent
 import com.joebuildsthings.frost.ui.theme.Accent
 import com.joebuildsthings.frost.ui.theme.AccentTint
 import com.joebuildsthings.frost.ui.theme.GlassShadow
@@ -295,7 +296,7 @@ fun NowPlayingScreen(vm: FrostViewModel, glowColors: List<Color>?, onBack: () ->
                             Icon(
                                 if (playing) FrostIcons.Pause else FrostIcons.Play,
                                 contentDescription = if (playing) "Pause" else "Play",
-                                tint = if (canStartPlayback) Color.White else InkMuted,
+                                tint = if (canStartPlayback) OnAccent else InkMuted,
                                 modifier = Modifier.size(38.dp)
                             )
                         }

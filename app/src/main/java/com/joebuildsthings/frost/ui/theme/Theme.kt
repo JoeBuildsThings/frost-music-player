@@ -6,14 +6,15 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import com.joebuildsthings.frost.appearance.ThemeId
 
 @Composable
-fun FrostTheme(dark: Boolean, content: @Composable () -> Unit) {
-    val palette = if (dark) DarkPalette else LightPalette
-    val scheme = if (dark) {
+fun FrostTheme(theme: ThemeId, content: @Composable () -> Unit) {
+    val palette = paletteFor(theme)
+    val scheme = if (palette.dark) {
         darkColorScheme(
             primary = palette.accent,
-            onPrimary = Color.White,
+            onPrimary = palette.onAccent,
             background = palette.bgTop,
             onBackground = palette.ink,
             surface = palette.bgBottom,
@@ -23,7 +24,7 @@ fun FrostTheme(dark: Boolean, content: @Composable () -> Unit) {
     } else {
         lightColorScheme(
             primary = palette.accent,
-            onPrimary = Color.White,
+            onPrimary = palette.onAccent,
             background = palette.bgTop,
             onBackground = palette.ink,
             surface = Color.White,

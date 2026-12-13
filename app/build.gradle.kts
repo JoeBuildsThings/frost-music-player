@@ -60,6 +60,9 @@ android {
         versionName = computedVersionName
 
         buildConfigField("String", "UPDATE_REPO", "\"JoeBuildsThings/frost-music-player\"")
+        // Settings shows "Buy me a coffee" only when a real link is set (Gradle property frost.supportUrl).
+        val supportUrl = providers.gradleProperty("frost.supportUrl").orNull.orEmpty().replace("\"", "")
+        buildConfigField("String", "SUPPORT_URL", "\"$supportUrl\"")
         // Frost Pro is planned, not sold. Keep false until the purchase flow exists.
         val proGating = providers.gradleProperty("frost.proGating").orNull == "true"
         buildConfigField("boolean", "PRO_GATING", proGating.toString())

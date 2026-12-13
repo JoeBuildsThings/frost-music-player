@@ -26,7 +26,11 @@ class FrostPalette(
     val edgeFade: Color,
     val shadow: Color,
     val surface: Color,
-    val scrim: Color
+    val scrim: Color,
+    /** Icons and text drawn on top of [accent]. */
+    val onAccent: Color = Color.White,
+    /** The surface behind the glass; NONE keeps the frost colour fields. */
+    val material: Material = Material.NONE
 )
 
 val LightPalette = FrostPalette(
@@ -77,7 +81,124 @@ val DarkPalette = FrostPalette(
     scrim = Color(0x80000000)
 )
 
+// Material themes. Every text colour is checked against the base and both texture tones
+// (see ThemeContrastTest): body and secondary text at 4.5:1 or better.
+
+val WalnutPalette = FrostPalette(
+    dark = true,
+    bgTop = Color(0xFF2B1D14),
+    bgBottom = Color(0xFF24170F),
+    blobBlue = Color(0xFF2B1D14),
+    blobMint = Color(0xFF2B1D14),
+    blobPeach = Color(0xFF2B1D14),
+    blobSky = Color(0xFF2B1D14),
+    ink = Color(0xFFF7EFE6),
+    inkMuted = Color(0xFFD3BFAA),
+    accent = Color(0xFFD9A441),
+    accentTint = Color(0x33D9A441),
+    glassTop = Color(0x33FFFFFF),
+    glassBottom = Color(0x14FFFFFF),
+    flatTop = Color(0x2BFFFFFF),
+    flatBottom = Color(0x10FFFFFF),
+    glassFlat = Color(0x24FFFFFF),
+    edgeStrong = Color(0x73FFFFFF),
+    edgeFade = Color(0x1AFFFFFF),
+    shadow = Color(0x73000000),
+    surface = Color(0xF2352419),
+    scrim = Color(0x99000000),
+    onAccent = Color(0xFF1E140C),
+    material = Material.WALNUT
+)
+
+val MaplePalette = FrostPalette(
+    dark = false,
+    bgTop = Color(0xFFE6CBA0),
+    bgBottom = Color(0xFFDCBE8E),
+    blobBlue = Color(0xFFE6CBA0),
+    blobMint = Color(0xFFE6CBA0),
+    blobPeach = Color(0xFFE6CBA0),
+    blobSky = Color(0xFFE6CBA0),
+    ink = Color(0xFF2A1D10),
+    inkMuted = Color(0xFF4E3A26),
+    accent = Color(0xFF5E3208),
+    accentTint = Color(0x245E3208),
+    glassTop = Color(0xA6FFFBF4),
+    glassBottom = Color(0x59FFFBF4),
+    flatTop = Color(0x99FFFBF4),
+    flatBottom = Color(0x4DFFFBF4),
+    glassFlat = Color(0x85FFFBF4),
+    edgeStrong = Color(0xFFFFFFFF),
+    edgeFade = Color(0x99FFFFFF),
+    shadow = Color(0x334A2E10),
+    surface = Color(0xF7FFFBF4),
+    scrim = Color(0x66F2E6D2),
+    material = Material.MAPLE
+)
+
+val LawnPalette = FrostPalette(
+    dark = false,
+    bgTop = Color(0xFFA9D68E),
+    bgBottom = Color(0xFF9ECC82),
+    blobBlue = Color(0xFFA9D68E),
+    blobMint = Color(0xFFA9D68E),
+    blobPeach = Color(0xFFA9D68E),
+    blobSky = Color(0xFFA9D68E),
+    ink = Color(0xFF0C1F10),
+    inkMuted = Color(0xFF24402A),
+    accent = Color(0xFF0B3D1F),
+    accentTint = Color(0x240B3D1F),
+    glassTop = Color(0xA6FFFFFF),
+    glassBottom = Color(0x59FFFFFF),
+    flatTop = Color(0x99FFFFFF),
+    flatBottom = Color(0x4DFFFFFF),
+    glassFlat = Color(0x85FFFFFF),
+    edgeStrong = Color(0xFFFFFFFF),
+    edgeFade = Color(0x99FFFFFF),
+    shadow = Color(0x33143A1C),
+    surface = Color(0xF7FFFFFF),
+    scrim = Color(0x66E8F5E0),
+    material = Material.LAWN
+)
+
+val PitchPalette = FrostPalette(
+    dark = true,
+    bgTop = Color(0xFF1E5631),
+    bgBottom = Color(0xFF1A4C2B),
+    blobBlue = Color(0xFF1E5631),
+    blobMint = Color(0xFF1E5631),
+    blobPeach = Color(0xFF1E5631),
+    blobSky = Color(0xFF1E5631),
+    ink = Color(0xFFF4FBF6),
+    inkMuted = Color(0xFFD4E8DA),
+    accent = Color(0xFFFFD95C),
+    accentTint = Color(0x33FFD95C),
+    glassTop = Color(0x38FFFFFF),
+    glassBottom = Color(0x14FFFFFF),
+    flatTop = Color(0x2EFFFFFF),
+    flatBottom = Color(0x12FFFFFF),
+    glassFlat = Color(0x26FFFFFF),
+    edgeStrong = Color(0x80FFFFFF),
+    edgeFade = Color(0x1FFFFFFF),
+    shadow = Color(0x66000000),
+    surface = Color(0xF2163A24),
+    scrim = Color(0x99000000),
+    onAccent = Color(0xFF1A1A1A),
+    material = Material.PITCH
+)
+
+fun paletteFor(theme: com.joebuildsthings.frost.appearance.ThemeId): FrostPalette = when (theme) {
+    com.joebuildsthings.frost.appearance.ThemeId.FROST -> LightPalette
+    com.joebuildsthings.frost.appearance.ThemeId.NIGHT -> DarkPalette
+    com.joebuildsthings.frost.appearance.ThemeId.WALNUT -> WalnutPalette
+    com.joebuildsthings.frost.appearance.ThemeId.MAPLE -> MaplePalette
+    com.joebuildsthings.frost.appearance.ThemeId.LAWN -> LawnPalette
+    com.joebuildsthings.frost.appearance.ThemeId.PITCH -> PitchPalette
+}
+
 val LocalPalette = staticCompositionLocalOf { LightPalette }
+
+val OnAccent: Color
+    @Composable @ReadOnlyComposable get() = LocalPalette.current.onAccent
 
 val BgTop: Color
     @Composable @ReadOnlyComposable get() = LocalPalette.current.bgTop

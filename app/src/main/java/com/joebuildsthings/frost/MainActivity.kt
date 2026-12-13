@@ -9,10 +9,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.toArgb
+import com.joebuildsthings.frost.appearance.ThemeId
 import com.joebuildsthings.frost.playback.PlaybackPrefs
 import com.joebuildsthings.frost.ui.FrostApp
 import com.joebuildsthings.frost.ui.UpdateDialog
 import com.joebuildsthings.frost.ui.theme.FrostTheme
+import com.joebuildsthings.frost.ui.theme.paletteFor
 import com.joebuildsthings.frost.update.UpdateViewModel
 
 class MainActivity : ComponentActivity() {
@@ -22,13 +25,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val darkAtStart = getSharedPreferences(PlaybackPrefs.FILE, MODE_PRIVATE)
-            .getBoolean(PlaybackPrefs.DARK_MODE, false)
-        window.setBackgroundDrawable(
-            ColorDrawable(if (darkAtStart) 0xFF0B1220.toInt() else 0xFFEAF2FF.toInt())
-        )
+        val prefs = getSharedPreferences(PlaybackPrefs.FILE, MODE_PRIVATE)
+        val themeAtStart = ThemeId.fromKey(prefs.getString(PlaybackPrefs.THEME, null))
+            ?: if (prefs.getBoolean(PlaybackPrefs.DARK_MODE, false)) ThemeId.NIGHT else ThemeId.FROST
+        window.setBackgroundDrawable(ColorDrawable(paletteFor(themeAtStart).bgTop.toArgb()))
         setContent {
-            val dark = vm.darkMode
+            val theme = vm.theme
+            val dark = theme.dark
             DisposableEffect(dark) {
                 val scrim = Color.argb(0x66, 0x00, 0x00, 0x00)
                 this@MainActivity.enableEdgeToEdge(
@@ -45,7 +48,7 @@ class MainActivity : ComponentActivity() {
                 )
                 onDispose { }
             }
-            FrostTheme(dark = dark) {
+            FrostTheme(theme) {
                 FrostApp(vm)
                 UpdateDialog(updates)
             }

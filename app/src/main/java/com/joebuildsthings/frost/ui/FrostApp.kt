@@ -91,6 +91,7 @@ import com.joebuildsthings.frost.ui.pages.ArtistsPage
 import com.joebuildsthings.frost.ui.pages.FoldersPage
 import com.joebuildsthings.frost.ui.pages.PlaylistsPage
 import com.joebuildsthings.frost.ui.pages.SongsPage
+import com.joebuildsthings.frost.ui.theme.OnAccent
 import com.joebuildsthings.frost.ui.theme.Accent
 import com.joebuildsthings.frost.ui.theme.AccentTint
 import com.joebuildsthings.frost.ui.theme.ArtPalette
@@ -547,7 +548,7 @@ private fun MiniPlayer(vm: FrostViewModel, hazeState: HazeState, padNav: Boolean
                 Icon(
                     if (playing) FrostIcons.Pause else FrostIcons.Play,
                     contentDescription = if (playing) "Pause" else "Play",
-                    tint = Color.White,
+                    tint = OnAccent,
                     modifier = Modifier.size(24.dp)
                 )
             }

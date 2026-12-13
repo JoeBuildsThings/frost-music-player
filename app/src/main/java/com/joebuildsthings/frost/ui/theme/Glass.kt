@@ -23,9 +23,10 @@ import dev.chrisbanes.haze.HazeTint
 
 @Composable
 fun barHazeStyle(): HazeStyle {
-    val dark = LocalPalette.current.dark
-    return remember(dark) {
-        val base = if (dark) Color(0xFF0B1220) else Color.White
+    val p = LocalPalette.current
+    val dark = p.dark
+    return remember(p) {
+        val base = hazeBase(p)
         HazeStyle(
             backgroundColor = base,
             tints = listOf(HazeTint(base.copy(alpha = if (dark) 0.50f else 0.46f))),
@@ -38,9 +39,10 @@ fun barHazeStyle(): HazeStyle {
 
 @Composable
 fun panelHazeStyle(): HazeStyle {
-    val dark = LocalPalette.current.dark
-    return remember(dark) {
-        val base = if (dark) Color(0xFF0B1220) else Color.White
+    val p = LocalPalette.current
+    val dark = p.dark
+    return remember(p) {
+        val base = hazeBase(p)
         HazeStyle(
             backgroundColor = base,
             tints = listOf(HazeTint(base.copy(alpha = if (dark) 0.40f else 0.34f))),
@@ -49,6 +51,13 @@ fun panelHazeStyle(): HazeStyle {
             fallbackTint = HazeTint(base.copy(alpha = 0.88f))
         )
     }
+}
+
+/** Frost keeps its original haze; material themes blur toward their own surface. */
+private fun hazeBase(p: FrostPalette): Color = when {
+    p.material != Material.NONE -> p.bgTop
+    p.dark -> Color(0xFF0B1220)
+    else -> Color.White
 }
 
 @Composable
@@ -101,6 +110,7 @@ private fun DrawScope.blob(color: Color, cx: Float, cy: Float, r: Float) {
 @Composable
 fun Modifier.dynamicGlow(colors: List<Color>?): Modifier {
     val p = LocalPalette.current
+    if (p.material != Material.NONE) return this.materialBackground(p.material, p.bgTop)
     val spec = tween<Color>(durationMillis = 900)
     val c0 by animateColorAsState(colors?.getOrNull(0) ?: p.blobBlue, spec, label = "glow0")
     val c1 by animateColorAsState(colors?.getOrNull(1) ?: p.blobMint, spec, label = "glow1")

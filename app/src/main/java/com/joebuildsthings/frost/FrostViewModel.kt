@@ -1,5 +1,6 @@
 package com.joebuildsthings.frost
 
+import com.joebuildsthings.frost.appearance.ThemeId
 import android.app.Application
 import android.content.ComponentName
 import android.content.Context
@@ -151,7 +152,7 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var keepPlaying by mutableStateOf(PlaybackPrefs.KEEP_PLAYING_DEFAULT)
         private set
-    var darkMode by mutableStateOf(false)
+    var theme by mutableStateOf(ThemeId.FROST)
         private set
     var songFilter by mutableStateOf(0)
         private set
@@ -572,9 +573,10 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         prefs().edit().putBoolean(PlaybackPrefs.KEEP_PLAYING, enabled).apply()
     }
 
-    fun updateDarkMode(on: Boolean) {
-        darkMode = on
-        prefs().edit().putBoolean(PlaybackPrefs.DARK_MODE, on).apply()
+    fun updateTheme(id: ThemeId) {
+        theme = id
+        // DARK_MODE is still written so a downgrade keeps the right light or dark look.
+        prefs().edit().putString(PlaybackPrefs.THEME, id.key).putBoolean(PlaybackPrefs.DARK_MODE, id.dark).apply()
     }
 
     fun updateFilter(filter: Int) {
@@ -789,7 +791,8 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
     private fun loadPlaybackPrefs() {
         val p = prefs()
         keepPlaying = p.getBoolean(PlaybackPrefs.KEEP_PLAYING, PlaybackPrefs.KEEP_PLAYING_DEFAULT)
-        darkMode = p.getBoolean(PlaybackPrefs.DARK_MODE, false)
+        theme = ThemeId.fromKey(p.getString(PlaybackPrefs.THEME, null))
+            ?: if (p.getBoolean(PlaybackPrefs.DARK_MODE, false)) ThemeId.NIGHT else ThemeId.FROST
         onlineLyrics = p.getBoolean(PlaybackPrefs.ONLINE_LYRICS, true)
         skipSilence = p.getBoolean(PlaybackPrefs.SKIP_SILENCE, false)
         gainMode = p.getInt(PlaybackPrefs.REPLAY_GAIN, GainMode.OFF)
