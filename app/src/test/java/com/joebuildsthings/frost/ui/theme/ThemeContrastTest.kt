@@ -37,12 +37,19 @@ class ThemeContrastTest {
     }
 
     @Test
-    fun materialAccentsWorkAsTextAndCarryTheirIcons() {
-        materialThemes.forEach { id ->
+    fun accentWorksAsTextOnEveryTheme() {
+        ThemeId.entries.forEach { id ->
             val p = paletteFor(id)
             surfaces(p).forEach { s ->
                 assertTrue("$id accent ${ratio(p.accent, s)}", ratio(p.accent, s) >= 4.5)
             }
+        }
+    }
+
+    @Test
+    fun materialAccentsCarryTextSizedIcons() {
+        materialThemes.forEach { id ->
+            val p = paletteFor(id)
             assertTrue("$id onAccent ${ratio(p.onAccent, p.accent)}", ratio(p.onAccent, p.accent) >= 4.5)
         }
     }
