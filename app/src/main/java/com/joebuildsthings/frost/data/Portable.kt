@@ -1,6 +1,9 @@
 package com.joebuildsthings.frost.data
 
 import androidx.compose.runtime.Immutable
+import com.joebuildsthings.frost.appearance.ThemeId
+import com.joebuildsthings.frost.playback.GainMode
+import com.joebuildsthings.frost.playback.PlaybackPrefs
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.abs
@@ -80,6 +83,38 @@ class RestoredData(
 object BackupCodec {
     const val FORMAT = "frost.backup"
     const val VERSION = 1
+    private const val MAX_LIST_ITEMS = 20_000
+    private const val MAX_PLAYLISTS = 500
+    private const val MAX_EXCLUDED = 500
+    private const val MAX_MIN_SECONDS = 600
+    private const val MAX_FADE_MS = 15_000
+    private const val MAX_BASS = 1000
+    private const val MAX_EQ_LEVELS_LEN = 128
+    private val EQ_LEVELS_PATTERN = Regex("""^\s*(-?\d+(\s*,\s*-?\d+)*)?\s*$""")
+
+    /** Returns a copy of [raw] containing only allowed backup keys with expected types and ranges. */
+    fun sanitizeSettings(raw: JSONObject): JSONObject {
+        val clean = JSONObject()
+        PlaybackPrefs.BACKUP_KEYS.forEach { key ->
+            if (!raw.has(key) || raw.isNull(key)) return@forEach
+            val v = raw.get(key)
+            when (key) {
+                PlaybackPrefs.KEEP_PLAYING,
+                PlaybackPrefs.EQ_ON,
+                PlaybackPrefs.DARK_MODE,
+                PlaybackPrefs.SKIP_SILENCE,
+                PlaybackPrefs.ONLINE_LYRICS -> if (v is Boolean) clean.put(key, v)
+                PlaybackPrefs.BASS -> if (v is Int && v in 0..MAX_BASS) clean.put(key, v)
+                PlaybackPrefs.REPLAY_GAIN -> if (v is Int && v in GainMode.OFF..GainMode.ALBUM) clean.put(key, v)
+                PlaybackPrefs.FADE_MS -> if (v is Int && v in 0..MAX_FADE_MS) clean.put(key, v)
+                PlaybackPrefs.THEME -> if (v is String && ThemeId.fromKey(v) != null) clean.put(key, v)
+                PlaybackPrefs.EQ_LEVELS -> if (v is String && v.length <= MAX_EQ_LEVELS_LEN && EQ_LEVELS_PATTERN.matches(v)) {
+                    clean.put(key, v)
+                }
+            }
+        }
+        return clean
+    }
 
     fun encode(data: UserData, raw: Map<Long, Track>, settings: JSONObject, nowMs: Long): String {
         fun ref(id: Long): JSONObject? = raw[id]?.let { t ->
@@ -122,7 +157,9 @@ object BackupCodec {
             throw IllegalArgumentException("Not a Frost backup", e)
         }
         if (root.optString("format") != FORMAT) throw IllegalArgumentException("Not a Frost backup")
-        if (root.optInt("version", 0) > VERSION) throw IllegalArgumentException("Backup from a newer Frost")
+        val version = root.optInt("version", 0)
+        if (version > VERSION) throw IllegalArgumentException("Backup from a newer Frost")
+        if (version != VERSION) throw IllegalArgumentException("Not a Frost backup")
 
         val matcher = TrackMatcher(library)
         var matched = 0
@@ -142,8 +179,9 @@ object BackupCodec {
         }
         fun resolveAll(arr: JSONArray?): List<Long> {
             if (arr == null) return emptyList()
-            val out = ArrayList<Long>(arr.length())
-            for (i in 0 until arr.length()) resolve(arr.optJSONObject(i))?.let { if (it !in out) out.add(it) }
+            val limit = minOf(arr.length(), MAX_LIST_ITEMS)
+            val out = ArrayList<Long>(limit)
+            for (i in 0 until limit) resolve(arr.optJSONObject(i))?.let { if (it !in out) out.add(it) }
             return out
         }
 
@@ -151,7 +189,8 @@ object BackupCodec {
         val recent = resolveAll(root.optJSONArray("recent"))
         val playlists = ArrayList<Pair<String, List<Long>>>()
         root.optJSONArray("playlists")?.let { arr ->
-            for (i in 0 until arr.length()) {
+            val limit = minOf(arr.length(), MAX_PLAYLISTS)
+            for (i in 0 until limit) {
                 val p = arr.optJSONObject(i) ?: continue
                 val name = p.optString("name").trim()
                 if (name.isEmpty()) continue
@@ -160,15 +199,17 @@ object BackupCodec {
         }
         val plays = HashMap<Long, Int>()
         root.optJSONArray("plays")?.let { arr ->
-            for (i in 0 until arr.length()) {
+            val limit = minOf(arr.length(), MAX_LIST_ITEMS)
+            for (i in 0 until limit) {
                 val o = arr.optJSONObject(i) ?: continue
                 val id = resolve(o) ?: continue
-                plays[id] = maxOf(plays[id] ?: 0, o.optInt("n", 0))
+                plays[id] = maxOf(plays[id] ?: 0, o.optInt("n", 0).coerceAtLeast(0))
             }
         }
         val edits = HashMap<Long, TrackEdit>()
         root.optJSONArray("edits")?.let { arr ->
-            for (i in 0 until arr.length()) {
+            val limit = minOf(arr.length(), MAX_LIST_ITEMS)
+            for (i in 0 until limit) {
                 val o = arr.optJSONObject(i) ?: continue
                 val id = resolve(o) ?: continue
                 val e = TrackEdit(
@@ -181,7 +222,8 @@ object BackupCodec {
         }
         val excluded = LinkedHashSet<String>()
         root.optJSONArray("excluded")?.let { arr ->
-            for (i in 0 until arr.length()) arr.optString(i).takeIf { it.isNotEmpty() }?.let { excluded.add(it) }
+            val limit = minOf(arr.length(), MAX_EXCLUDED)
+            for (i in 0 until limit) arr.optString(i).takeIf { it.isNotEmpty() }?.let { excluded.add(it) }
         }
         return RestoredData(
             favorites = favorites,
@@ -190,9 +232,17 @@ object BackupCodec {
             recent = recent,
             edits = edits,
             excluded = excluded,
-            minSeconds = if (root.has("minSeconds")) root.optInt("minSeconds") else null,
-            sortMode = if (root.has("sort")) root.optInt("sort") else null,
-            settings = root.optJSONObject("settings"),
+            minSeconds = if (root.has("minSeconds") && !root.isNull("minSeconds")) {
+                root.optInt("minSeconds", 30).coerceIn(0, MAX_MIN_SECONDS)
+            } else {
+                null
+            },
+            sortMode = if (root.has("sort") && !root.isNull("sort")) {
+                root.optInt("sort", -1).takeIf { it in SortMode.TITLE..SortMode.ARTIST }
+            } else {
+                null
+            },
+            settings = root.optJSONObject("settings")?.let { sanitizeSettings(it) },
             matched = matched,
             missed = missed
         )
