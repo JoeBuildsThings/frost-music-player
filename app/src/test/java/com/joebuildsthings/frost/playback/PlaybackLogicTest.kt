@@ -28,4 +28,13 @@ class PlaybackLogicTest {
     fun keepPlayingIsOffByDefault() {
         assertFalse(PlaybackPrefs.KEEP_PLAYING_DEFAULT)
     }
+
+    @Test
+    fun sleepTimerMinutesAreSanitized() {
+        assertEquals(FrostSession.SLEEP_END_OF_TRACK, sanitizeSleepMinutes(FrostSession.SLEEP_END_OF_TRACK))
+        assertEquals(0, sanitizeSleepMinutes(0))
+        assertEquals(0, sanitizeSleepMinutes(-5))
+        assertEquals(30, sanitizeSleepMinutes(30))
+        assertEquals(MAX_SLEEP_MINUTES, sanitizeSleepMinutes(Int.MAX_VALUE))
+    }
 }

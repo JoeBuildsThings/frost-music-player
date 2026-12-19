@@ -888,10 +888,11 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun applySettings(o: JSONObject) {
+        val clean = BackupCodec.sanitizeSettings(o)
         val editor = prefs().edit()
         PlaybackPrefs.BACKUP_KEYS.forEach { key ->
-            if (!o.has(key)) return@forEach
-            when (val v = o.get(key)) {
+            if (!clean.has(key)) return@forEach
+            when (val v = clean.get(key)) {
                 is Boolean -> editor.putBoolean(key, v)
                 is Int -> editor.putInt(key, v)
                 is String -> editor.putString(key, v)

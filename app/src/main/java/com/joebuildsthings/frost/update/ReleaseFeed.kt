@@ -1,14 +1,18 @@
 package com.joebuildsthings.frost.update
 
 import org.json.JSONArray
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 
 /** Reads published releases from the GitHub Releases API. The only network call Frost makes. */
 object ReleaseFeed {
 
     private const val TIMEOUT_MS = 10_000
+    private const val MAX_BODY_BYTES = 512 * 1024
 
     /** Blocking. Call off the main thread. Sends no identifiers, only standard HTTP headers. */
     fun fetch(repo: String): String {
@@ -22,7 +26,7 @@ object ReleaseFeed {
             if (conn.responseCode != HttpURLConnection.HTTP_OK) {
                 throw IOException("Release feed returned HTTP ${conn.responseCode}")
             }
-            return conn.inputStream.bufferedReader().use { it.readText() }
+            return conn.inputStream.use { readBoundedUtf8(it, MAX_BODY_BYTES) }
         } finally {
             conn.disconnect()
         }
@@ -69,9 +73,63 @@ object ReleaseFeed {
         return out
     }
 
-    internal fun isTrustedDownload(url: String, repo: String): Boolean =
-        url.startsWith("https://github.com/$repo/releases/download/")
+    internal fun isTrustedDownload(url: String, repo: String): Boolean {
+        if (!isValidRepo(repo)) return false
+        val uri = parseTrustedUri(url) ?: return false
+        val prefix = "/$repo/releases/download/"
+        val path = uri.rawPath ?: return false
+        return path.startsWith(prefix) && path.length > prefix.length
+    }
 
-    private fun isTrustedPage(url: String, repo: String): Boolean =
-        url.startsWith("https://github.com/$repo/releases")
+    internal fun isTrustedPage(url: String, repo: String): Boolean {
+        if (!isValidRepo(repo)) return false
+        val uri = parseTrustedUri(url) ?: return false
+        val path = uri.rawPath ?: return false
+        val base = "/$repo/releases"
+        return path == base || (path.startsWith("$base/") && path.length > base.length + 1)
+    }
+
+    private fun isValidRepo(repo: String): Boolean {
+        val parts = repo.split('/')
+        return parts.size == 2 && parts.all { it.isNotEmpty() && it != "." && it != ".." && !it.contains('\\') }
+    }
+
+    private fun parseTrustedUri(url: String): URI? {
+        if (url.isBlank() || url.contains('\\')) return null
+        val uri = try {
+            URI(url)
+        } catch (_: Exception) {
+            return null
+        }
+        if (!"https".equals(uri.scheme, ignoreCase = true)) return null
+        if (!"github.com".equals(uri.host, ignoreCase = true)) return null
+        if (uri.rawUserInfo != null || uri.port != -1) return null
+        if (uri.rawQuery != null || uri.rawFragment != null) return null
+        val rawPath = uri.rawPath ?: return null
+        if (rawPath.contains("%2e", ignoreCase = true) ||
+            rawPath.contains("%2f", ignoreCase = true) ||
+            rawPath.contains("%5c", ignoreCase = true)
+        ) {
+            return null
+        }
+        val normalized = uri.normalize().rawPath ?: return null
+        if (normalized != rawPath || normalized.contains("..")) return null
+        return uri
+    }
+
+    internal fun readBoundedUtf8(stream: InputStream, maxBytes: Int): String {
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(8 * 1024)
+        var total = 0
+        while (true) {
+            val n = stream.read(buf, 0, minOf(buf.size, maxBytes - total + 1))
+            if (n < 0) break
+            total += n
+            if (total > maxBytes) {
+                throw IOException("Release feed exceeded $maxBytes bytes")
+            }
+            out.write(buf, 0, n)
+        }
+        return String(out.toByteArray(), Charsets.UTF_8)
+    }
 }
