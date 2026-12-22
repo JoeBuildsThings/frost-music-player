@@ -8,14 +8,12 @@ import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,10 +39,9 @@ import androidx.media3.common.Player
 import com.joebuildsthings.frost.FrostViewModel
 import com.joebuildsthings.frost.data.ArtCache
 import com.joebuildsthings.frost.data.Track
-import com.joebuildsthings.frost.ui.FrostIcons
+import com.joebuildsthings.frost.ui.NameTile
 import com.joebuildsthings.frost.ui.theme.AccentTint
 import com.joebuildsthings.frost.ui.theme.GlassShadow
-import com.joebuildsthings.frost.ui.theme.InkMuted
 import com.joebuildsthings.frost.ui.theme.PanelSurface
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
@@ -119,7 +116,8 @@ internal fun CoverPager(vm: FrostViewModel, maxCover: Dp, sideGap: Dp, modifier:
                     Modifier
                         .sizeIn(maxWidth = maxCover, maxHeight = maxCover)
                         .padding(vertical = 8.dp)
-                        .aspectRatio(1f)
+                        .aspectRatio(1f),
+                    shown.tracks.getOrNull(deck.pages[page])?.title.orEmpty()
                 )
             }
         }
@@ -192,7 +190,7 @@ private val CachedSizes = listOf(COVER_PX, 512, 360, 320, 128, 96)
  * place. A cover that is not square keeps its shape instead of losing its sides.
  */
 @Composable
-internal fun Cover(albumId: Long?, modifier: Modifier) {
+internal fun Cover(albumId: Long?, modifier: Modifier, name: String = "") {
     val context = LocalContext.current
     val id = albumId ?: 0L
     var art by remember(id) { mutableStateOf<Bitmap?>(CachedSizes.firstNotNullOfOrNull { ArtCache.peek(id, it) }) }
@@ -222,14 +220,7 @@ internal fun Cover(albumId: Long?, modifier: Modifier) {
                 modifier = Modifier.fillMaxSize()
             )
         } else if (missing) {
-            Icon(
-                FrostIcons.MusicNote,
-                contentDescription = null,
-                tint = InkMuted,
-                modifier = Modifier
-                    .fillMaxWidth(0.28f)
-                    .aspectRatio(1f)
-            )
+            NameTile(name, 120.dp)
         }
     }
 }

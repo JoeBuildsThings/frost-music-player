@@ -370,7 +370,7 @@ private fun QueueRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(48.dp)) {
-            Art(track.albumId, 128, Modifier.fillMaxSize())
+            Art(track.albumId, 128, Modifier.fillMaxSize(), name = track.title)
             if (current) {
                 Box(
                     Modifier

@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -32,13 +33,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.joebuildsthings.frost.ui.IconAction
-import com.joebuildsthings.frost.ui.theme.BgTop
 import com.joebuildsthings.frost.ui.theme.FrostType
 import com.joebuildsthings.frost.ui.theme.Ink
 import com.joebuildsthings.frost.ui.theme.InkMuted
-import com.joebuildsthings.frost.ui.theme.barHazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
+import com.joebuildsthings.frost.ui.theme.frostGlass
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
@@ -58,9 +56,6 @@ internal fun PageFrame(
     content: @Composable (topPad: Dp) -> Unit
 ) {
     val haze = rememberHazeState()
-    val top = BgTop
-    // The page's own top colour, so the bar reads as part of the page and not a sheet laid on it.
-    val style = barHazeStyle().copy(backgroundColor = top, tints = listOf(HazeTint(top.copy(alpha = 0.76f))))
     val glass by animateFloatAsState(if (scrolled) 1f else 0f, tween(160), label = "bar")
     val status = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     // Known before the first frame rather than measured, so nothing jumps. Grows with large text.
@@ -75,13 +70,13 @@ internal fun PageFrame(
                 .windowInsetsPadding(sides)
         ) { content(status + barHeight) }
         if (glass > 0f) {
-            Box(Modifier.fillMaxWidth().height(status + barHeight).hazeEffect(haze, style) { alpha = glass }) {
+            Box(Modifier.fillMaxWidth().height(status + barHeight).graphicsLayer { alpha = glass }.frostGlass(haze, edge = false)) {
                 Box(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .height(1.dp)
-                        .background(InkMuted.copy(alpha = 0.16f * glass))
+                        .background(InkMuted.copy(alpha = 0.16f))
                 )
             }
         }

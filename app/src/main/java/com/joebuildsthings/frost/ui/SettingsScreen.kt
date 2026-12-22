@@ -152,6 +152,16 @@ fun SettingsScreen(vm: FrostViewModel, bottomPad: Dp, onBack: () -> Unit, onOpen
                 item(key = "appearance") { SectionTitle("Appearance") }
                 item(key = "themes") { ThemePicker(vm.theme) { vm.updateTheme(it) } }
 
+                if (canBlur) {
+                    item(key = "glass") {
+                        SwitchRow(
+                            "Live glass",
+                            "Blurs the music moving behind the bars. Turn it off if scrolling feels slow.",
+                            vm.liveGlass
+                        ) { vm.updateLiveGlass(it) }
+                    }
+                }
+
                 item(key = "sound") { SectionTitle("Sound") }
                 if (vm.eqFreqs.isNotEmpty() && vm.eqMax > vm.eqMin) {
                     item(key = "eq") {

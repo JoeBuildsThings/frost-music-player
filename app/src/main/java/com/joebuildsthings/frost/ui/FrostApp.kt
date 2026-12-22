@@ -17,6 +17,7 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -43,6 +44,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -56,6 +58,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -73,9 +76,13 @@ import com.joebuildsthings.frost.ui.library.Shell
 import com.joebuildsthings.frost.ui.library.Tab
 import com.joebuildsthings.frost.ui.library.TabBar
 import com.joebuildsthings.frost.ui.library.rememberTabStates
+import com.joebuildsthings.frost.ui.player.rememberLeaving
 import com.joebuildsthings.frost.ui.theme.ArtPalette
 import com.joebuildsthings.frost.ui.theme.CoverColors
+import com.joebuildsthings.frost.ui.theme.LocalFrost
+import com.joebuildsthings.frost.ui.theme.LocalLiveGlass
 import com.joebuildsthings.frost.ui.theme.frostBackground
+import com.joebuildsthings.frost.ui.theme.rememberFrost
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -146,11 +153,14 @@ fun FrostApp(vm: FrostViewModel) {
         }
     }
 
-    if (granted) {
-        Pages(vm, cover)
-    } else {
-        Box(Modifier.fillMaxSize().frostBackground(cover)) {
-            PermissionGate(blocked, { audioLauncher.launch(AUDIO_PERMISSION) }, { openAppSettings(context) })
+    val frost = rememberFrost(cover)
+    CompositionLocalProvider(LocalFrost provides frost, LocalLiveGlass provides (vm.liveGlass && canBlur)) {
+        if (granted) {
+            Pages(vm)
+        } else {
+            Box(Modifier.fillMaxSize().frostBackground(frost)) {
+                PermissionGate(blocked, { audioLauncher.launch(AUDIO_PERMISSION) }, { openAppSettings(context) })
+            }
         }
     }
 }
@@ -160,7 +170,8 @@ fun FrostApp(vm: FrostViewModel) {
  * under the player stays where it is, so pulling the player down uncovers it.
  */
 @Composable
-private fun Pages(vm: FrostViewModel, cover: CoverColors?) {
+private fun Pages(vm: FrostViewModel) {
+    val frost = LocalFrost.current
     val stack = rememberSaveable(saver = StackSaver) { mutableStateListOf() }
     var tab by rememberSaveable { mutableStateOf(Tab.SONGS) }
     var visits by remember { mutableIntStateOf(0) }
@@ -198,6 +209,13 @@ private fun Pages(vm: FrostViewModel, cover: CoverColors?) {
     BackHandler(enabled = stack.isNotEmpty()) { back() }
     BackHandler(enabled = selection.active) { selection.clear() }
 
+    // Nobody sees the page while the player covers all of it, so it is not drawn. Asked while drawing,
+    // which brings it back in the same frame the player starts to move.
+    val sheet = remember { MutableTransitionState(playerOpen) }
+    sheet.targetState = playerOpen
+    val leaving = key(visits) { rememberLeaving() }
+    val hidden by remember(leaving) { derivedStateOf { sheet.isIdle && sheet.currentState && leaving.pulled == 0f } }
+
     val dock = rememberDockSize()
     var headerHeight by remember { mutableStateOf(0.dp) }
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -213,12 +231,16 @@ private fun Pages(vm: FrostViewModel, cover: CoverColors?) {
     CompositionLocalProvider(LocalSelection provides selection, LocalOpen provides open) {
         Box(Modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalCovered provides playerOpen) {
-                Box(if (playerOpen) Modifier.clearAndSetSemantics { } else Modifier) {
+                Box(
+                    (if (playerOpen) Modifier.clearAndSetSemantics { } else Modifier).drawWithContent {
+                        if (!hidden) drawContent()
+                    }
+                ) {
                     Box(
                         Modifier
                             .fillMaxSize()
                             .hazeSource(haze)
-                            .frostBackground(cover)
+                            .frostBackground(frost)
                     ) {
                         AnimatedContent(page, sides, transitionSpec = { pageMove(move) }, label = "pages") { target ->
                             if (target == null) {
@@ -242,14 +264,14 @@ private fun Pages(vm: FrostViewModel, cover: CoverColors?) {
                 }
             }
             AnimatedVisibility(
-                visible = playerOpen,
+                visibleState = sheet,
                 enter = slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it },
                 exit = slideOutVertically(tween(260, easing = FastOutSlowInEasing)) { it }
             ) {
                 // The empty pointer input keeps taps on bare parts of the player from reaching the page below.
                 Box(Modifier.fillMaxSize().pointerInput(Unit) { }) {
                     // Fresh on every visit, even when it is opened again while still sliding away.
-                    key(visits) { NowPlayingScreen(vm, cover, { if (playerOpen) back() }, open) }
+                    key(visits) { NowPlayingScreen(vm, leaving, { if (playerOpen) back() }, open) }
                 }
             }
         }

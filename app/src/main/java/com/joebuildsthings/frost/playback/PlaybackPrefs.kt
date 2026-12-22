@@ -19,6 +19,9 @@ object PlaybackPrefs {
     /** ExoPlayer trims long silences inside songs. Off by default, it changes how songs sound. */
     const val SKIP_SILENCE = "skip_silence"
 
+    /** How much a phone can draw is its own business, so this one stays out of backups. */
+    const val LIVE_GLASS = "live_glass"
+
     /** One of [GainMode]. Off by default so untagged libraries play exactly as before. */
     const val REPLAY_GAIN = "replay_gain"
 

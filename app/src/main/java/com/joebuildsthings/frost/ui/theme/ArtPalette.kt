@@ -7,6 +7,9 @@ import android.util.LruCache
 import androidx.compose.ui.graphics.Color
 import com.joebuildsthings.frost.data.ArtCache
 
+/** Patches along each side of a cover. */
+internal const val COVER_CELLS = 5
+
 /** What the background needs from a cover: the average colour of each patch, row by row. */
 class CoverColors(val cells: List<Color>)
 
@@ -37,10 +40,10 @@ object ArtPalette {
      * plain average of a red and green patch is a brown that is not on the cover.
      */
     internal fun cellsOf(pixels: IntArray, side: Int): List<Color> {
-        val step = side / FROST_CELLS
-        return List(FROST_CELLS * FROST_CELLS) { cell ->
-            val left = cell % FROST_CELLS * step
-            val top = cell / FROST_CELLS * step
+        val step = side / COVER_CELLS
+        return List(COVER_CELLS * COVER_CELLS) { cell ->
+            val left = cell % COVER_CELLS * step
+            val top = cell / COVER_CELLS * step
             var r = 0f
             var g = 0f
             var b = 0f

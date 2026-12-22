@@ -1,11 +1,18 @@
 package com.joebuildsthings.frost.ui.player
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +32,7 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
@@ -51,20 +59,29 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.Player
 import com.joebuildsthings.frost.FrostViewModel
+import com.joebuildsthings.frost.LyricsState
 import com.joebuildsthings.frost.data.Track
+import com.joebuildsthings.frost.lyrics.Lrc
 import com.joebuildsthings.frost.ui.FrostIcons
 import com.joebuildsthings.frost.ui.IconAction
 import com.joebuildsthings.frost.ui.PlayButton
 import com.joebuildsthings.frost.ui.animationsOff
 import com.joebuildsthings.frost.ui.formatDuration
 import com.joebuildsthings.frost.ui.pressScale
+import com.joebuildsthings.frost.ui.settings.Choice
+import com.joebuildsthings.frost.ui.settings.ChoiceSheet
 import com.joebuildsthings.frost.ui.theme.Accent
 import com.joebuildsthings.frost.ui.theme.FrostType
 import com.joebuildsthings.frost.ui.theme.Heart
 import com.joebuildsthings.frost.ui.theme.Ink
 import com.joebuildsthings.frost.ui.theme.InkMuted
+import com.joebuildsthings.frost.ui.theme.glassPanel
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 
 /** What is playing, who by, and whether it is a favorite. */
@@ -73,7 +90,7 @@ internal fun NowPlayingTitle(track: Track?, favorite: Boolean, onArtist: (() -> 
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(start = 24.dp, end = 12.dp),
+            .padding(start = 20.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
@@ -182,81 +199,122 @@ private fun ModeAction(icon: ImageVector, description: String, on: Boolean, onCl
     }
 }
 
-/** The rest of the player, one tap away and named: lyrics, queue, sleep timer, speed. */
+/**
+ * The line being sung, which opens the lyrics, and the queue beside it. Without timed lyrics on the
+ * phone it just says Lyrics.
+ */
 @Composable
-internal fun Extras(
+internal fun LyricBar(
     vm: FrostViewModel,
     lyricsOpen: Boolean,
     onLyrics: () -> Unit,
     onQueue: () -> Unit,
-    onSleep: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    LaunchedEffect(vm.current?.id) { vm.peekLyrics(vm.current) }
+    val line = if (lyricsOpen) null else sungLine(vm)
+    val shape = RoundedCornerShape(20.dp)
+    val still = animationsOff()
     Row(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        val each = Modifier.weight(1f)
-        Extra("Lyrics", if (lyricsOpen) "Hide lyrics" else "Show lyrics", lyricsOpen, onLyrics, each) { tint ->
-            Icon(FrostIcons.Lyrics, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+        Row(
+            Modifier
+                .weight(1f)
+                .glassPanel(shape)
+                .clickable(enabled = vm.current != null, role = Role.Button, onClick = onLyrics)
+                .semantics { contentDescription = if (lyricsOpen) "Hide lyrics" else "Show lyrics" }
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(FrostIcons.Lyrics, contentDescription = null, tint = if (lyricsOpen) Accent else Ink, modifier = Modifier.size(24.dp))
+            AnimatedContent(
+                line ?: if (lyricsOpen) "Hide lyrics" else "Lyrics",
+                Modifier
+                    .weight(1f)
+                    .padding(start = 12.dp)
+                    .clearAndSetSemantics { },
+                transitionSpec = {
+                    if (still) EnterTransition.None togetherWith ExitTransition.None else fadeIn(tween(200)) togetherWith fadeOut(tween(120))
+                },
+                label = "line"
+            ) { text ->
+                Text(text, color = Ink, style = FrostType.row, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
-        Extra("Queue", "Show queue", false, onQueue, each) { tint ->
-            Icon(FrostIcons.QueueMusic, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+        Box(
+            Modifier
+                .glassPanel(shape)
+                .clickable(role = Role.Button, onClick = onQueue)
+                .size(56.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(FrostIcons.QueueMusic, contentDescription = "Show queue", tint = Ink, modifier = Modifier.size(24.dp))
         }
-        val sleep = sleepLeft(vm)
-        Extra(sleep?.label ?: "Sleep", sleep?.spoken ?: "Sleep timer is off", sleep != null, onSleep, each) { tint ->
-            Icon(FrostIcons.Timer, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+    }
+}
+
+/** The timed line at this moment, or null when there is none to show. */
+@Composable
+private fun sungLine(vm: FrostViewModel): String? {
+    val lines = (vm.lyrics as? LyricsState.Ready)?.lyrics?.synced.orEmpty()
+    if (lines.isEmpty()) return null
+    var at by remember(lines) { mutableIntStateOf(Lrc.activeIndex(lines, vm.positionMs())) }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(lines, owner) {
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                at = Lrc.activeIndex(lines, vm.positionMs())
+                delay(if (vm.isPlaying) 200L else 800L)
+            }
         }
-        val speed = speedLabel(vm.speed)
-        Extra("Speed", if (vm.speed == 1f) "Playback speed is normal" else "Playback speed is $speed times", vm.speed != 1f, { vm.cycleSpeed() }, each) { tint ->
-            Text("${speed}x", color = tint, style = FrostType.row, maxLines = 1)
+    }
+    return lines.getOrNull(at)?.text?.takeIf { it.isNotBlank() }
+}
+
+/** A running sleep timer or an unusual speed, up where it is noticed. Nothing at all when both are off. */
+@Composable
+internal fun RunningNotes(vm: FrostViewModel, onSleep: () -> Unit, onSpeed: () -> Unit) {
+    val sleep = sleepLeft(vm)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (sleep != null) Note(sleep.label, sleep.spoken, onSleep) { Icon(FrostIcons.Timer, null, Modifier.size(18.dp), tint = Ink) }
+        if (vm.speed != 1f) {
+            val speed = speedLabel(vm.speed)
+            Note("${speed}x", "Playback speed is $speed times", onSpeed)
         }
     }
 }
 
 @Composable
-private fun Extra(
-    label: String,
-    description: String,
-    on: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier,
-    glyph: @Composable (Color) -> Unit
-) {
-    val source = remember { MutableInteractionSource() }
-    val tint = if (on) Accent else Ink
-    val labelColor = if (on) Accent else InkMuted
-    Column(
-        modifier
-            .heightIn(min = 52.dp)
-            .pressScale(source)
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(interactionSource = source, indication = LocalIndication.current, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description }
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+private fun Note(label: String, spoken: String, onClick: () -> Unit, icon: @Composable () -> Unit = {}) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = spoken }
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        // As tall as the one glyph that is text, so the labels line up at any font size.
-        val glyphHeight = with(LocalDensity.current) { FrostType.row.lineHeight.toDp() }.coerceAtLeast(24.dp)
-        Box(
-            Modifier
-                .height(glyphHeight)
-                .clearAndSetSemantics { },
-            contentAlignment = Alignment.Center
-        ) { glyph(tint) }
-        BasicText(
-            label,
-            color = { labelColor },
-            style = FrostType.tab,
-            maxLines = 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = FrostType.tab.fontSize),
-            modifier = Modifier
-                .padding(top = 2.dp)
-                .clearAndSetSemantics { }
-        )
+        icon()
+        Text(label, color = Ink, style = FrostType.time, maxLines = 1, modifier = Modifier.clearAndSetSemantics { })
     }
+}
+
+private val Speeds = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
+
+@Composable
+internal fun SpeedSheet(vm: FrostViewModel, onDismiss: () -> Unit) {
+    ChoiceSheet(
+        "Speed", "Changes how fast songs play. The pitch stays the same.",
+        Speeds.map { Choice(it, if (it == 1f) "Normal" else "${speedLabel(it)}x") },
+        Speeds.minBy { abs(it - vm.speed) }, onDismiss
+    ) { vm.updateSpeed(it) }
 }
 
 private class SleepLeft(val label: String, val spoken: String)

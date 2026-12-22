@@ -42,7 +42,15 @@ private enum class MenuStep { Menu, Artists, Playlists, Edit }
 
 /** Everything that can be done with one song. */
 @Composable
-fun TrackMenu(track: Track, vm: FrostViewModel, onDismiss: () -> Unit, playlistId: String? = null) {
+fun TrackMenu(
+    track: Track,
+    vm: FrostViewModel,
+    onDismiss: () -> Unit,
+    playlistId: String? = null,
+    /** Only the player offers these two, since they are about playing and not about the song. */
+    onSleep: (() -> Unit)? = null,
+    onSpeed: (() -> Unit)? = null
+) {
     var step by remember { mutableStateOf(MenuStep.Menu) }
     // Set as soon as a line leads somewhere, so the sheet sliding away does not end the whole menu.
     var next by remember { mutableStateOf<MenuStep?>(null) }
@@ -60,6 +68,8 @@ fun TrackMenu(track: Track, vm: FrostViewModel, onDismiss: () -> Unit, playlistI
                 vm = vm,
                 artists = artists,
                 playlistId = playlistId,
+                onSleep = onSleep,
+                onSpeed = onSpeed,
                 close = close,
                 onStep = {
                     next = it
@@ -76,6 +86,8 @@ private fun MenuLines(
     vm: FrostViewModel,
     artists: List<String>,
     playlistId: String?,
+    onSleep: (() -> Unit)?,
+    onSpeed: (() -> Unit)?,
     close: (() -> Unit) -> Unit,
     onStep: (MenuStep) -> Unit
 ) {
@@ -90,7 +102,7 @@ private fun MenuLines(
             .padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Art(track.albumId, 320, Modifier.size(64.dp), iconSize = 28.dp)
+        Art(track.albumId, 320, Modifier.size(64.dp), iconSize = 28.dp, name = track.title)
         Column(Modifier.weight(1f).padding(start = 16.dp)) {
             DialogTitle(track.title)
             if (track.artist.isNotEmpty()) {
@@ -104,6 +116,8 @@ private fun MenuLines(
             }
         }
     }
+    if (onSleep != null) MenuItem("Sleep timer", FrostIcons.Timer) { close(onSleep) }
+    if (onSpeed != null) MenuItem("Speed", FrostIcons.Speed) { close(onSpeed) }
     MenuItem("Play next", FrostIcons.PlayNext) {
         close {
             context.say(playNextLabel(1))

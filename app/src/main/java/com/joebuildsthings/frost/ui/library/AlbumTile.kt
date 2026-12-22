@@ -29,7 +29,7 @@ internal fun AlbumTile(album: AlbumItem, modifier: Modifier = Modifier, detail: 
             .clickable(onClick = onClick)
             .padding(8.dp)
     ) {
-        Art(album.id, 512, Modifier.fillMaxWidth().aspectRatio(1f), 12.dp, 40.dp)
+        Art(album.id, 512, Modifier.fillMaxWidth().aspectRatio(1f), 12.dp, 56.dp, album.name)
         Spacer(Modifier.height(8.dp))
         Text(album.name, color = Ink, style = FrostType.row, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(detail, color = InkMuted, style = FrostType.detail, maxLines = 1, overflow = TextOverflow.Ellipsis)

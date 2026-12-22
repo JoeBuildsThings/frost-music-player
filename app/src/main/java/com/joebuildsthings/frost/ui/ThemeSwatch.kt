@@ -2,9 +2,9 @@ package com.joebuildsthings.frost.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,9 +23,11 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -42,6 +44,8 @@ import com.joebuildsthings.frost.ui.theme.FrostType
 import com.joebuildsthings.frost.ui.theme.Ink
 import com.joebuildsthings.frost.ui.theme.InkMuted
 import com.joebuildsthings.frost.ui.theme.Material
+import com.joebuildsthings.frost.ui.theme.drawFrost
+import com.joebuildsthings.frost.ui.theme.frostImage
 import com.joebuildsthings.frost.ui.theme.materialBackground
 import com.joebuildsthings.frost.ui.theme.paletteFor
 
@@ -68,7 +72,8 @@ private fun ThemeSwatch(theme: ThemeId, selected: Boolean, modifier: Modifier, o
     val p = paletteFor(theme)
     val shape = RoundedCornerShape(16.dp)
     val surface = if (p.material == Material.NONE) {
-        Modifier.background(Brush.verticalGradient(listOf(p.bgTop, p.bgBottom)))
+        val frost = remember(p) { frostImage(null, p) }
+        Modifier.drawBehind { drawFrost(frost) }
     } else {
         Modifier.materialBackground(p.material, p.bgTop)
     }

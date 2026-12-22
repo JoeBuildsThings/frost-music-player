@@ -36,10 +36,8 @@ import com.joebuildsthings.frost.ui.theme.FrostType
 import com.joebuildsthings.frost.ui.theme.InkMuted
 import com.joebuildsthings.frost.ui.theme.LocalPalette
 import com.joebuildsthings.frost.ui.theme.Material
-import com.joebuildsthings.frost.ui.theme.barHazeStyle
-import com.joebuildsthings.frost.ui.theme.glassEdge
+import com.joebuildsthings.frost.ui.theme.frostGlass
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeEffect
 
 internal enum class Tab(val label: String) {
     SONGS("Songs"), ALBUMS("Albums"), ARTISTS("Artists"), BROWSE("Browse"), PLAYLISTS("Playlists")
@@ -79,9 +77,7 @@ internal fun TabBar(selected: Tab, haze: HazeState, onSelect: (Tab) -> Unit) {
         Modifier
             .fillMaxWidth()
             .padding(start = 8.dp, end = 8.dp, bottom = 6.dp)
-            .clip(shape)
-            .hazeEffect(state = haze, style = barHazeStyle())
-            .glassEdge(shape)
+            .frostGlass(haze, shape)
     ) {
         // Labels grow with the text size only as far as five of them fit side by side.
         val density = LocalDensity.current

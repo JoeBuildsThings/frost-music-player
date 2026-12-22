@@ -14,40 +14,68 @@ class WashTest {
         return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
     }
 
+    private val themes = listOf(LightPalette, DarkPalette)
+
+    private fun assertReads(name: String, p: FrostPalette, on: Color) {
+        assertTrue("ink $name ${ratio(p.ink, on)}", ratio(p.ink, on) >= 4.5)
+        assertTrue("muted $name ${ratio(p.inkMuted, on)}", ratio(p.inkMuted, on) >= 4.5)
+        assertTrue("accent $name ${ratio(p.accent, on)}", ratio(p.accent, on) >= 4.5)
+        assertTrue("heart $name ${ratio(heartFor(p), on)}", ratio(heartFor(p), on) >= 3.0)
+    }
+
+    /** Every point of the frost, for covers of every hue next to every other. */
     @Test
-    fun textReadsOnTheWashOfAnyCover() {
-        listOf(LightPalette, DarkPalette).forEach { p ->
-            for (hue in 0 until 360 step 5) for (s in listOf(0f, 0.3f, 0.7f, 1f)) for (l in listOf(0.1f, 0.5f, 0.9f)) {
-                val wash = washOf(Color.hsl(hue.toFloat(), s, l), p)
-                val name = "dark=${p.dark} hue=$hue s=$s l=$l"
-                assertTrue("ink $name ${ratio(p.ink, wash)}", ratio(p.ink, wash) >= 4.5)
-                assertTrue("muted $name ${ratio(p.inkMuted, wash)}", ratio(p.inkMuted, wash) >= 4.5)
-                assertTrue("accent $name ${ratio(p.accent, wash)}", ratio(p.accent, wash) >= 4.5)
-                assertTrue("heart $name ${ratio(heartFor(p), wash)}", ratio(heartFor(p), wash) >= 3.0)
+    fun textReadsEverywhereOnTheFrostOfAnyCover() {
+        themes.forEach { p ->
+            for (a in 0 until 360 step 30) for (b in 0 until 360 step 30) for (l in listOf(0.15f, 0.5f, 0.85f)) {
+                val cells = listOf(Color.hsl(a.toFloat(), 1f, l), Color.hsl(b.toFloat(), 0.9f, l))
+                frostColors(cells, p).distinct().forEach { assertReads("dark=${p.dark} $a $b $l", p, it) }
             }
         }
     }
 
-    /** Between two patches the frost blends their colours, so the blends have to read too. */
     @Test
-    fun textReadsBetweenTwoPatches() {
-        listOf(LightPalette, DarkPalette).forEach { p ->
-            for (a in 0 until 360 step 15) for (b in 0 until 360 step 15) {
-                val one = washOf(Color.hsl(a.toFloat(), 1f, 0.5f), p)
-                val two = washOf(Color.hsl(b.toFloat(), 1f, 0.5f), p)
-                val mixed = Color((one.red + two.red) / 2, (one.green + two.green) / 2, (one.blue + two.blue) / 2)
-                assertTrue("dark=${p.dark} $a $b", listOf(p.ink, p.inkMuted, p.accent).all { ratio(it, mixed) >= 4.5 })
-            }
+    fun aCoverWithoutColourLeavesTheFrostItsOwn() {
+        themes.forEach { p ->
+            val grey = List(25) { Color(0xFF777777) }
+            assertEquals(null, leading(grey))
+            assertEquals(frostColors(null, p), frostColors(grey, p))
+            frostColors(null, p).forEach { assertReads("dark=${p.dark} plain", p, it) }
+        }
+    }
+
+    /** The complaint this guards against: a page so pale it was only white. */
+    @Test
+    fun theFrostIsNeverJustWhite() {
+        val plain = frostColors(null, LightPalette)
+        val coloured = plain.count { maxOf(it.red, it.green, it.blue) - minOf(it.red, it.green, it.blue) > 0.12f }
+        assertTrue("$coloured of ${plain.size}", coloured > plain.size * 0.6)
+    }
+
+    @Test
+    fun theSecondColourIsAnotherHue() {
+        val red = Color(0xFFD02020)
+        val almostRed = Color(0xFFC03018)
+        val blue = Color(0xFF3050A0)
+        assertEquals(red to blue, leading(listOf(blue, almostRed, red)))
+        assertEquals(red to red, leading(listOf(red, almostRed)))
+    }
+
+    @Test
+    fun lettersReadOnTheTileOfAnyName() {
+        themes.forEach { p ->
+            for (i in 0 until 400) assertTrue(ratio(p.ink, tileColor("name $i", p)) >= 4.5)
+            assertEquals(tileColor("Eternity", p), tileColor(" eternity ", p))
         }
     }
 
     @Test
     fun patchKeepsTheVividColourNotMud() {
-        val side = FROST_CELLS * 2
+        val side = COVER_CELLS * 2
         val green = 0xFF1E8A3C.toInt()
         val black = 0xFF101010.toInt()
         val cells = ArtPalette.cellsOf(IntArray(side * side) { if (it % 2 == 0) green else black }, side)
-        assertEquals(FROST_CELLS * FROST_CELLS, cells.size)
+        assertEquals(COVER_CELLS * COVER_CELLS, cells.size)
         assertTrue(cells.all { it.green > it.red * 2 && it.green > it.blue * 1.5f })
     }
 }

@@ -171,12 +171,12 @@ fun SearchScreen(vm: FrostViewModel, bottomPad: Dp, onBack: () -> Unit, onOpen: 
             val words = results.words
             group("Artists", results.artists, opened, { opened = it }, { it.name }) {
                 HitRow(it.name, countOf(it.tracks.size, "song"), words, free, { onOpen(Overlay.Detail(DetailSource.Artist(it.name))) }) {
-                    Art(it.tracks.first().albumId, 128, Modifier.size(48.dp))
+                    Art(it.tracks.first().albumId, 128, Modifier.size(48.dp), name = it.name)
                 }
             }
             group("Albums", results.albums, opened, { opened = it }, { it.id }) {
                 HitRow(it.name, it.artist, words, free, { onOpen(Overlay.Detail(DetailSource.Album(it.id))) }) {
-                    Art(it.id, 128, Modifier.size(48.dp))
+                    Art(it.id, 128, Modifier.size(48.dp), name = it.name)
                 }
             }
             group("Playlists", results.playlists, opened, { opened = it }, { it.id }) {

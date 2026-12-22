@@ -36,6 +36,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Favorite
@@ -43,8 +44,10 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,13 +57,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -69,7 +76,11 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.joebuildsthings.frost.data.ArtCache
 import com.joebuildsthings.frost.data.Track
 import com.joebuildsthings.frost.ui.theme.Accent
@@ -78,10 +89,14 @@ import com.joebuildsthings.frost.ui.theme.FrostType
 import com.joebuildsthings.frost.ui.theme.Heart
 import com.joebuildsthings.frost.ui.theme.Ink
 import com.joebuildsthings.frost.ui.theme.InkMuted
+import com.joebuildsthings.frost.ui.theme.LocalPalette
 import com.joebuildsthings.frost.ui.theme.OnAccent
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.joebuildsthings.frost.ui.theme.tileColor
 import kotlin.math.abs
+import kotlin.math.sin
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /** 1:05, or 1:02:09 once a recording passes an hour. */
 fun formatDuration(ms: Long): String {
@@ -104,7 +119,9 @@ fun Art(
     requestPx: Int,
     modifier: Modifier,
     corner: Dp = 8.dp,
-    iconSize: Dp = 22.dp
+    iconSize: Dp = 22.dp,
+    /** What the cover belongs to. Without a cover, its first letter stands on a tile of its own colour. */
+    name: String = ""
 ) {
     val context = LocalContext.current
     // Null while loading, so the note only shows for songs that really have no cover.
@@ -133,7 +150,31 @@ fun Art(
                 modifier = Modifier.fillMaxSize()
             )
         } else if (cover != null) {
-            Icon(FrostIcons.MusicNote, contentDescription = null, tint = Accent, modifier = Modifier.size(iconSize))
+            NameTile(name, iconSize)
+        }
+    }
+}
+
+/** Fills the square a missing cover leaves. Names that start with a number or sign get the note. */
+@Composable
+internal fun NameTile(name: String, iconSize: Dp) {
+    val p = LocalPalette.current
+    val letter = remember(name) { name.trim().firstOrNull()?.takeIf { it.isLetter() }?.uppercase() }
+    val tile = if (name.isBlank()) {
+        Modifier
+    } else {
+        val color = remember(name, p) { tileColor(name, p) }
+        Modifier.background(Brush.linearGradient(listOf(lerp(color, Color.White, if (p.dark) 0.12f else 0.45f), color)))
+    }
+    Box(Modifier.fillMaxSize().then(tile), contentAlignment = Alignment.Center) {
+        if (letter != null) {
+            BasicText(
+                letter,
+                style = FrostType.sheet.copy(color = Ink, fontSize = with(LocalDensity.current) { iconSize.toSp() }, lineHeight = TextUnit.Unspecified),
+                modifier = Modifier.clearAndSetSemantics { }
+            )
+        } else {
+            Icon(FrostIcons.MusicNote, contentDescription = null, tint = if (name.isBlank()) Accent else Ink, modifier = Modifier.size(iconSize))
         }
     }
 }
@@ -322,7 +363,7 @@ fun TrackRow(
 ) {
     SongLine(track, track.artist, active, favorite, onClick, onMore, playing, selected, onLongClick) {
         Box(Modifier.size(48.dp)) {
-            Art(track.albumId, 128, Modifier.fillMaxSize())
+            Art(track.albumId, 128, Modifier.fillMaxSize(), name = track.title)
             if (selected == true) {
                 PickedMark(Modifier.matchParentSize())
             } else if (active) {
@@ -501,33 +542,32 @@ fun Modifier.pressScale(source: InteractionSource, pressedScale: Float = 0.93f):
 @Composable
 fun EqBars(playing: Boolean) = Bars(playing, Color.White)
 
+/** How often the bars move. Glass has to blur again whenever anything behind it changes, so not on every frame. */
+private const val BAR_STEP_MS = 110L
+
 /** Moves only while something plays and the bars can be seen, so a still screen stays still. */
 @Composable
 private fun Bars(playing: Boolean, color: Color) {
-    if (playing && !LocalCovered.current) {
-        val transition = rememberInfiniteTransition(label = "eq")
-        val a = transition.bar(520)
-        val b = transition.bar(380)
-        val c = transition.bar(460)
-        BarShape(color) { i ->
-            when (i) {
-                0 -> a.value
-                1 -> b.value
-                else -> c.value
+    val moving = playing && !LocalCovered.current && !animationsOff()
+    var step by remember { mutableIntStateOf(0) }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(moving, owner) {
+        if (!moving) return@LaunchedEffect
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(BAR_STEP_MS)
+                step++
             }
         }
-    } else {
-        BarShape(color) { i -> if (i == 1) 0.6f else 0.4f }
+    }
+    BarShape(color) { i ->
+        when {
+            moving -> 0.62f + 0.38f * sin(step * (0.95f + i * 0.31f) + i * 2.1f)
+            i == 1 -> 0.6f
+            else -> 0.4f
+        }
     }
 }
-
-@Composable
-private fun InfiniteTransition.bar(ms: Int): State<Float> = animateFloat(
-    initialValue = 0.25f,
-    targetValue = 1f,
-    animationSpec = infiniteRepeatable(tween(ms), RepeatMode.Reverse),
-    label = "bar"
-)
 
 @Composable
 private fun BarShape(color: Color, height: (Int) -> Float) {

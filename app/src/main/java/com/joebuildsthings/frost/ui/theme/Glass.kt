@@ -2,24 +2,28 @@ package com.joebuildsthings.frost.ui.theme
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeInputScale
+import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 
 /** How much of its own colour the glass lays over what it blurs. */
-internal const val GLASS_TINT = 0.5f
+internal const val GLASS_TINT = 0.24f
 
 @Composable
 fun barHazeStyle(): HazeStyle {
@@ -33,8 +37,9 @@ fun barHazeStyle(): HazeStyle {
                 HazeTint(base.copy(alpha = GLASS_TINT))
             ),
             blurRadius = 28.dp,
-            noiseFactor = 0.04f,
-            fallbackTint = HazeTint(base.copy(alpha = 0.94f))
+            // The library would enlarge its grain with the small blur into visible squares, see frostGlass.
+            noiseFactor = 0f,
+            fallbackTint = HazeTint(base.copy(alpha = 1f))
         )
     }
 }
@@ -43,7 +48,7 @@ fun barHazeStyle(): HazeStyle {
 internal fun glassBase(p: FrostPalette): Color = when {
     p.material != Material.NONE -> p.bgTop
     p.dark -> Color(0xFF0E1726)
-    else -> Color(0xFFEDF3FA)
+    else -> Color(0xFFE3EDF9)
 }
 
 /**
@@ -87,13 +92,48 @@ private fun sheenBrush(): Brush {
     )
 }
 
+/** Whether glass blurs what moves behind it. Off, it shows the frost of the page, which costs nothing. */
+val LocalLiveGlass = staticCompositionLocalOf { false }
+
+/** Blur hides detail, so the picture it starts from can be small. A quarter of the width is a sixteenth of the work. */
+private val BlurScale = HazeInputScale.Fixed(0.25f)
+
+/** Glass for a bar with the page moving behind it. */
 @Composable
-fun Modifier.glass(shape: Shape = RoundedCornerShape(24.dp)): Modifier {
+fun Modifier.frostGlass(haze: HazeState, shape: Shape = RectangleShape, edge: Boolean = true): Modifier {
+    val sheen = sheenBrush()
+    val live = LocalLiveGlass.current
+    val glass = if (live) {
+        this.clip(shape).hazeEffect(haze, barHazeStyle()) { inputScale = BlurScale }
+    } else {
+        this.clip(shape).frostPane()
+    }
+    val lit = glass.drawBehind {
+        drawRect(sheen)
+        if (live) drawGrain()
+    }
+    return if (edge) lit.glassEdge(shape) else lit
+}
+
+/** A solid pane with the frost of the page in it, for sheets and dialogs, and for bars without live blur. */
+@Composable
+fun Modifier.frostPane(): Modifier {
+    val p = LocalPalette.current
+    val frost = LocalFrost.current ?: return this.background(p.surface.copy(alpha = 1f))
+    val milk = glassBase(p).copy(alpha = GLASS_TINT)
+    return this.drawBehind {
+        drawFrost(frost)
+        drawRect(milk)
+        drawGrain()
+    }
+}
+
+/** A quiet raised panel on the frost, for a control that needs a body. Never behind a list. */
+@Composable
+fun Modifier.glassPanel(shape: Shape): Modifier {
     val p = LocalPalette.current
     return this
-        .shadow(14.dp, shape, ambientColor = p.shadow, spotColor = p.shadow)
         .clip(shape)
         .background(Brush.verticalGradient(listOf(p.glassTop, p.glassBottom)))
-        .background(sheenBrush())
         .glassEdge(shape)
 }

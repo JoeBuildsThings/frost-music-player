@@ -14,9 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.joebuildsthings.frost.ui.theme.InkMuted
-import com.joebuildsthings.frost.ui.theme.barHazeStyle
+import com.joebuildsthings.frost.ui.theme.frostGlass
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeEffect
 
 /** The top of a page. Nothing is drawn behind it until [lifted], when content has moved under it. */
 @Composable
@@ -28,7 +27,7 @@ internal fun GlassBar(haze: HazeState, lifted: Boolean, modifier: Modifier = Mod
                 Modifier
                     .matchParentSize()
                     .graphicsLayer { alpha = glass }
-                    .hazeEffect(state = haze, style = barHazeStyle())
+                    .frostGlass(haze, edge = false)
             ) {
                 Box(
                     Modifier

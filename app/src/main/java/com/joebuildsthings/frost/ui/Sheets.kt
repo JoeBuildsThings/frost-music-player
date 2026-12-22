@@ -78,9 +78,12 @@ import com.joebuildsthings.frost.ui.theme.Accent
 import com.joebuildsthings.frost.ui.theme.FrostType
 import com.joebuildsthings.frost.ui.theme.Ink
 import com.joebuildsthings.frost.ui.theme.InkMuted
-import com.joebuildsthings.frost.ui.theme.PanelSurface
+import com.joebuildsthings.frost.ui.theme.frostPane
+import com.joebuildsthings.frost.ui.theme.glassEdge
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+private val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
 /**
  * Menus and choices come up from the bottom edge, under the thumb. [content] gets a function
@@ -110,19 +113,26 @@ fun FrostSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = state,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = PanelSurface.copy(alpha = 1f),
+        shape = SheetShape,
+        containerColor = Color.Transparent,
         contentColor = Ink,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = InkMuted) }
+        // Drawn inside, on the frost, or the handle would float above the pane.
+        dragHandle = null
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
+                .frostPane()
+                .glassEdge(SheetShape)
                 .navigationBarsPadding()
                 .nestedScroll(FlingStaysInside)
                 .then(if (scrolls) Modifier.scrollsWhenTall() else Modifier)
-                .padding(bottom = 12.dp)
-        ) { content(close) }
+                .padding(bottom = 12.dp),
+            horizontalAlignment = Alignment.Start
+        ) {
+            BottomSheetDefaults.DragHandle(Modifier.align(Alignment.CenterHorizontally), color = InkMuted)
+            content(close)
+        }
     }
 }
 
@@ -161,7 +171,8 @@ fun GlassDialog(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Un
                     .widthIn(max = 420.dp)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(28.dp))
-                    .background(PanelSurface.copy(alpha = 1f))
+                    .frostPane()
+                    .glassEdge(RoundedCornerShape(28.dp))
                     .pointerInput(Unit) { detectTapGestures { } }
                     .scrollsWhenTall()
                     .padding(20.dp),

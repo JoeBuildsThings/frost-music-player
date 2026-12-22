@@ -49,7 +49,7 @@ fun ArtistsPage(
                     subtitle = "${countOf(artist.albumCount, "album")}, ${countOf(artist.tracks.size, "song")}",
                     onClick = { onOpen(Overlay.Detail(DetailSource.Artist(artist.name))) }
                 ) {
-                    Art(rememberCover(artist), 128, Modifier.size(48.dp), 24.dp)
+                    Art(rememberCover(artist), 128, Modifier.size(48.dp), 24.dp, name = artist.name)
                 }
             }
         }

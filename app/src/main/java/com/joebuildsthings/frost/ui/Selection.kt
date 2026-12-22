@@ -47,11 +47,8 @@ import com.joebuildsthings.frost.ui.queue.say
 import com.joebuildsthings.frost.ui.theme.FrostType
 import com.joebuildsthings.frost.ui.theme.Heart
 import com.joebuildsthings.frost.ui.theme.Ink
-import com.joebuildsthings.frost.ui.theme.PanelSurface
-import com.joebuildsthings.frost.ui.theme.barHazeStyle
-import com.joebuildsthings.frost.ui.theme.glassEdge
+import com.joebuildsthings.frost.ui.theme.frostGlass
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeEffect
 
 /** Songs being picked. Starts with a long press on a row and covers one list at a time. */
 @Stable
@@ -146,7 +143,7 @@ fun SelectionBar(
     vm: FrostViewModel,
     selection: Selection,
     modifier: Modifier = Modifier,
-    hazeState: HazeState? = null
+    hazeState: HazeState
 ) {
     val context = LocalContext.current
     val picked = remember(selection.ids, selection.page, vm.tracks) {
@@ -201,15 +198,7 @@ fun SelectionBar(
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .clip(shape)
-            .then(
-                if (hazeState != null) {
-                    Modifier.hazeEffect(state = hazeState, style = barHazeStyle())
-                } else {
-                    Modifier.background(PanelSurface)
-                }
-            )
-            .glassEdge(shape)
+            .frostGlass(hazeState, shape)
             .navigationBarsPadding()
             .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {

@@ -1,6 +1,5 @@
 package com.joebuildsthings.frost
 
-import com.joebuildsthings.frost.appearance.ThemeId
 import android.app.Application
 import android.content.ComponentName
 import android.content.Context
@@ -21,24 +20,25 @@ import androidx.media3.common.Timeline
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
+import com.joebuildsthings.frost.appearance.ThemeId
 import com.joebuildsthings.frost.data.AlbumItem
-import com.joebuildsthings.frost.data.BackupCodec
-import com.joebuildsthings.frost.data.M3u
-import com.joebuildsthings.frost.data.TrackEdit
-import com.joebuildsthings.frost.data.applyEdits
-import com.joebuildsthings.frost.data.nameKey
 import com.joebuildsthings.frost.data.ArtistItem
+import com.joebuildsthings.frost.data.BackupCodec
 import com.joebuildsthings.frost.data.FolderItem
 import com.joebuildsthings.frost.data.GenreItem
 import com.joebuildsthings.frost.data.LibraryBuilder
 import com.joebuildsthings.frost.data.LibraryCache
 import com.joebuildsthings.frost.data.LibrarySnapshot
+import com.joebuildsthings.frost.data.M3u
 import com.joebuildsthings.frost.data.MediaStoreRepository
 import com.joebuildsthings.frost.data.Playlist
 import com.joebuildsthings.frost.data.SessionStore
 import com.joebuildsthings.frost.data.Track
+import com.joebuildsthings.frost.data.TrackEdit
 import com.joebuildsthings.frost.data.UserData
 import com.joebuildsthings.frost.data.UserStore
+import com.joebuildsthings.frost.data.applyEdits
+import com.joebuildsthings.frost.data.nameKey
 import com.joebuildsthings.frost.lyrics.Lyrics
 import com.joebuildsthings.frost.lyrics.LyricsRepository
 import com.joebuildsthings.frost.lyrics.LyricsResult
@@ -51,7 +51,7 @@ import com.joebuildsthings.frost.playback.asPlayNext
 import com.joebuildsthings.frost.playback.navigationRepeat
 import com.joebuildsthings.frost.playback.toMediaItem
 import com.joebuildsthings.frost.playback.upNext
-import org.json.JSONObject
+import com.joebuildsthings.frost.ui.strongPhone
 import java.util.UUID
 import java.util.concurrent.Executors
 import kotlin.coroutines.cancellation.CancellationException
@@ -62,6 +62,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 private const val TAG = "Frost"
 private const val MAX_IMPORT_BYTES = 4 * 1024 * 1024
@@ -183,6 +184,8 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
     var songFilter by mutableStateOf(0)
         private set
     var onlineLyrics by mutableStateOf(true)
+        private set
+    var liveGlass by mutableStateOf(false)
         private set
     var skipSilence by mutableStateOf(false)
         private set
@@ -674,12 +677,8 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun cycleSpeed() {
-        withController {
-            val order = listOf(1f, 1.25f, 1.5f, 2f, 0.75f)
-            val i = order.indexOfFirst { s -> kotlin.math.abs(s - it.playbackParameters.speed) < 0.01f }
-            it.setPlaybackSpeed(order[(i + 1) % order.size])
-        }
+    fun updateSpeed(to: Float) {
+        withController { it.setPlaybackSpeed(to.coerceIn(0.5f, 2f)) }
     }
 
     fun positionMs(): Long = controller?.currentPosition ?: 0L
@@ -919,6 +918,22 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Shows lyrics that are already on the phone, for the line on the player. Never goes online:
+     * a song is only looked up once somebody opens its lyrics.
+     */
+    fun peekLyrics(track: Track?) {
+        if (track == null || track.id < 0L || track.id == lyricsFor) return
+        lyricsJob?.cancel()
+        lyricsFor = -1L
+        lyrics = LyricsState.Idle
+        lyricsJob = viewModelScope.launch {
+            val found = withContext(Dispatchers.IO) { lyricsRepo.local(track) } as? LyricsResult.Found ?: return@launch
+            lyricsFor = track.id
+            lyrics = found.toState()
+        }
+    }
+
     private fun LyricsResult.toState(): LyricsState = when (this) {
         is LyricsResult.Found -> LyricsState.Ready(lyrics)
         LyricsResult.Missing -> LyricsState.Missing
@@ -948,8 +963,14 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
             ?: if (p.getBoolean(PlaybackPrefs.DARK_MODE, false)) ThemeId.NIGHT else ThemeId.FROST
         onlineLyrics = p.getBoolean(PlaybackPrefs.ONLINE_LYRICS, true)
         skipSilence = p.getBoolean(PlaybackPrefs.SKIP_SILENCE, false)
+        liveGlass = p.getBoolean(PlaybackPrefs.LIVE_GLASS, strongPhone(getApplication()))
         gainMode = p.getInt(PlaybackPrefs.REPLAY_GAIN, GainMode.OFF)
         fadeMs = p.getInt(PlaybackPrefs.FADE_MS, 0)
+    }
+
+    fun updateLiveGlass(on: Boolean) {
+        liveGlass = on
+        prefs().edit().putBoolean(PlaybackPrefs.LIVE_GLASS, on).apply()
     }
 
     fun updateSkipSilence(on: Boolean) {

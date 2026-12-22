@@ -37,10 +37,8 @@ import com.joebuildsthings.frost.ui.theme.Accent
 import com.joebuildsthings.frost.ui.theme.FrostType
 import com.joebuildsthings.frost.ui.theme.Ink
 import com.joebuildsthings.frost.ui.theme.InkMuted
-import com.joebuildsthings.frost.ui.theme.barHazeStyle
-import com.joebuildsthings.frost.ui.theme.glassEdge
+import com.joebuildsthings.frost.ui.theme.frostGlass
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeEffect
 import kotlin.math.abs
 import kotlin.math.sign
 
@@ -57,9 +55,7 @@ fun MiniPlayer(vm: FrostViewModel, hazeState: HazeState, padNav: Boolean, onOpen
         (if (padNav) Modifier.navigationBarsPadding() else Modifier)
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 6.dp)
-            .clip(shape)
-            .hazeEffect(state = hazeState, style = barHazeStyle())
-            .glassEdge(shape)
+            .frostGlass(hazeState, shape)
             .drawWithContent {
                 drawContent()
                 // Along the bottom edge, stopping short of the round corners.
@@ -88,7 +84,7 @@ fun MiniPlayer(vm: FrostViewModel, hazeState: HazeState, padNav: Boolean, onOpen
                 },
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Art(track.albumId, 128, Modifier.size(44.dp))
+                Art(track.albumId, 128, Modifier.size(44.dp), name = track.title)
                 Column(
                     Modifier
                         .weight(1f)

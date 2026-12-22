@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -40,17 +41,19 @@ import androidx.compose.ui.unit.dp
 import com.joebuildsthings.frost.FrostViewModel
 import com.joebuildsthings.frost.ui.player.Cover
 import com.joebuildsthings.frost.ui.player.CoverPager
-import com.joebuildsthings.frost.ui.player.Extras
+import com.joebuildsthings.frost.ui.player.Leaving
+import com.joebuildsthings.frost.ui.player.LyricBar
 import com.joebuildsthings.frost.ui.player.NowPlayingTitle
+import com.joebuildsthings.frost.ui.player.RunningNotes
 import com.joebuildsthings.frost.ui.player.SeekBar
+import com.joebuildsthings.frost.ui.player.SpeedSheet
 import com.joebuildsthings.frost.ui.player.Transport
 import com.joebuildsthings.frost.ui.player.pullToClose
-import com.joebuildsthings.frost.ui.player.rememberLeaving
 import com.joebuildsthings.frost.ui.player.rememberPlayhead
-import com.joebuildsthings.frost.ui.theme.CoverColors
+import com.joebuildsthings.frost.ui.theme.LocalFrost
 import com.joebuildsthings.frost.ui.theme.frostBackground
 
-private enum class Popup { More, Queue, Sleep, Artists }
+private enum class Popup { More, Queue, Sleep, Speed, Artists }
 
 /** On a tablet the cover and controls stop growing here. */
 private val MaxCover = 520.dp
@@ -59,11 +62,10 @@ private val MaxBody = 960.dp
 
 /** The player: the whole cover, the song, and every control in reach of a thumb. */
 @Composable
-fun NowPlayingScreen(vm: FrostViewModel, cover: CoverColors?, onBack: () -> Unit, onOpen: (Overlay) -> Unit) {
+internal fun NowPlayingScreen(vm: FrostViewModel, leaving: Leaving, onBack: () -> Unit, onOpen: (Overlay) -> Unit) {
     val track = vm.current
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
     var popup by remember { mutableStateOf<Popup?>(null) }
-    val leaving = rememberLeaving()
     val close = { leaving.once(onBack) }
     val open: (Overlay) -> Unit = { page -> leaving.once { onOpen(page) } }
 
@@ -74,10 +76,9 @@ fun NowPlayingScreen(vm: FrostViewModel, cover: CoverColors?, onBack: () -> Unit
     val stage: @Composable (Modifier, Dp) -> Unit = { modifier, sideGap ->
         Stage(vm, lyricsOpen && track != null, sideGap, modifier)
     }
-    val controls: @Composable (Boolean) -> Unit = { roomy ->
+    val controls: @Composable ColumnScope.() -> Unit = {
         Controls(
             vm = vm,
-            roomy = roomy,
             lyricsOpen = lyricsOpen,
             onLyrics = { lyricsOpen = !lyricsOpen },
             onPopup = { popup = it },
@@ -98,7 +99,7 @@ fun NowPlayingScreen(vm: FrostViewModel, cover: CoverColors?, onBack: () -> Unit
     Box(
         Modifier
             .fillMaxSize()
-            .frostBackground(cover, reach = 1f)
+            .frostBackground(LocalFrost.current)
     ) {
         BoxWithConstraints(
             Modifier
@@ -125,33 +126,45 @@ fun NowPlayingScreen(vm: FrostViewModel, cover: CoverColors?, onBack: () -> Unit
                         Modifier
                             .weight(1.1f)
                             .fillMaxHeight(),
-                        verticalArrangement = Arrangement.Center
-                    ) { controls(false) }
+                        verticalArrangement = Arrangement.SpaceEvenly,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        RunningNotes(vm, { popup = Popup.Sleep }, { popup = Popup.Speed })
+                        controls()
+                    }
                     moreAction()
                 }
             } else {
-                val roomy = maxHeight >= 700.dp
+                // As wide as the phone allows, and no taller than it is wide: the room that is left
+                // goes between the controls and not around the cover.
+                val square = minOf(maxWidth, MaxCover + 32.dp) - 16.dp
                 Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp),
+                            .padding(horizontal = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         closeAction()
+                        RunningNotes(vm, { popup = Popup.Sleep }, { popup = Popup.Speed })
                         moreAction()
                     }
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        Column(Modifier.heightIn(max = MaxBody), horizontalAlignment = Alignment.CenterHorizontally) {
-                            stage(
-                                Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth(),
-                                24.dp
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Column(Modifier.widthIn(max = MaxControls)) { controls(roomy) }
-                        }
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .heightIn(max = MaxBody)
+                            .widthIn(max = MaxControls),
+                        verticalArrangement = Arrangement.SpaceEvenly,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        stage(
+                            Modifier
+                                .weight(1f, fill = false)
+                                .height(square)
+                                .fillMaxWidth(),
+                            16.dp
+                        )
+                        controls()
                     }
                 }
             }
@@ -160,10 +173,11 @@ fun NowPlayingScreen(vm: FrostViewModel, cover: CoverColors?, onBack: () -> Unit
 
     when (popup) {
         Popup.More -> if (track != null) {
-            CompositionLocalProvider(LocalOpen provides open) { TrackMenu(track, vm, { popup = null }) }
+            CompositionLocalProvider(LocalOpen provides open) { TrackMenu(track, vm, { popup = null }, onSleep = { popup = Popup.Sleep }, onSpeed = { popup = Popup.Speed }) }
         }
         Popup.Queue -> QueueSheet(vm) { popup = null }
         Popup.Sleep -> SleepSheet(vm) { popup = null }
+        Popup.Speed -> SpeedSheet(vm) { popup = null }
         Popup.Artists -> CompositionLocalProvider(LocalOpen provides open) { ArtistSheet(artists) { popup = null } }
         null -> Unit
     }
@@ -189,10 +203,10 @@ private fun Stage(vm: FrostViewModel, lyrics: Boolean, sideGap: Dp, modifier: Mo
     }
 }
 
+/** The pieces under the cover. The column around them shares out the room between them. */
 @Composable
 private fun Controls(
     vm: FrostViewModel,
-    roomy: Boolean,
     lyricsOpen: Boolean,
     onLyrics: () -> Unit,
     onPopup: (Popup) -> Unit,
@@ -200,22 +214,16 @@ private fun Controls(
 ) {
     val track = vm.current
     val head = rememberPlayhead(vm)
-    Column(Modifier.fillMaxWidth()) {
-        NowPlayingTitle(
-            track,
-            favorite = track != null && track.id in vm.favorites,
-            onArtist = onArtist,
-            onFavorite = { if (track != null) vm.toggleFavorite(track.id) }
-        )
-        if (roomy) Spacer(Modifier.height(8.dp))
-        // Tied to the song, so a finger still on the bar cannot carry over into the next one.
-        key(head) {
-            SeekBar(head, enabled = track != null, onSeek = { vm.seekTo(it) })
-        }
-        Spacer(Modifier.height(if (roomy) 16.dp else 0.dp))
-        Transport(vm, playSize = 72.dp)
-        Spacer(Modifier.height(if (roomy) 24.dp else 4.dp))
-        Extras(vm, lyricsOpen && track != null, onLyrics, { onPopup(Popup.Queue) }, { onPopup(Popup.Sleep) })
-        if (roomy) Spacer(Modifier.height(16.dp))
+    NowPlayingTitle(
+        track,
+        favorite = track != null && track.id in vm.favorites,
+        onArtist = onArtist,
+        onFavorite = { if (track != null) vm.toggleFavorite(track.id) }
+    )
+    // Tied to the song, so a finger still on the bar cannot carry over into the next one.
+    key(head) {
+        SeekBar(head, enabled = track != null, onSeek = { vm.seekTo(it) })
     }
+    Transport(vm, playSize = 76.dp)
+    LyricBar(vm, lyricsOpen && track != null, onLyrics, { onPopup(Popup.Queue) })
 }
