@@ -9,9 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -81,10 +78,10 @@ internal fun rememberDetail(source: DetailSource, vm: FrostViewModel): Detail = 
     is DetailSource.Artist -> remember(source, vm.artists, vm.albums) {
         val tracks = vm.artistNamed(source.name)?.tracks.orEmpty()
         val ids = tracks.mapTo(HashSet()) { it.albumId }
-        Detail(source.name, tracks, Icons.Rounded.Person, albums = vm.albums.filter { it.id in ids })
+        Detail(source.name, tracks, FrostIcons.Artist, albums = vm.albums.filter { it.id in ids })
     }
     is DetailSource.Genre -> remember(source, vm.genres) {
-        Detail(source.name, vm.genres.firstOrNull { it.name == source.name }?.tracks.orEmpty(), FrostIcons.MusicNote)
+        Detail(source.name, vm.genres.firstOrNull { it.name == source.name }?.tracks.orEmpty(), FrostIcons.Genre)
     }
     is DetailSource.Folder -> remember(source, vm.folders) {
         val folder = vm.folders.firstOrNull { it.path == source.path }
@@ -94,7 +91,7 @@ internal fun rememberDetail(source: DetailSource, vm: FrostViewModel): Detail = 
         val playlist = vm.playlists.firstOrNull { it.id == source.id }
         val tracks = songsOf(playlist?.trackIds.orEmpty(), vm.tracks)
         Detail(
-            playlist?.name ?: "Playlist", tracks, FrostIcons.QueueMusic, collageOf(tracks),
+            playlist?.name ?: "Playlist", tracks, FrostIcons.Playlist, collageOf(tracks),
             emptyTitle = "No songs yet",
             emptyBody = "Open the menu beside any song and choose Add to playlist."
         )
@@ -102,7 +99,7 @@ internal fun rememberDetail(source: DetailSource, vm: FrostViewModel): Detail = 
     DetailSource.Favorites -> remember(vm.favorites, vm.tracks) {
         val favorites = vm.favorites
         Detail(
-            "Favorites", vm.tracks.filter { it.id in favorites }, Icons.Rounded.FavoriteBorder,
+            "Favorites", vm.tracks.filter { it.id in favorites }, FrostIcons.FavoriteBorder,
             emptyTitle = "No favorites yet",
             emptyBody = "Tap the heart on a song you love and it shows up here."
         )

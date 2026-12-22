@@ -10,10 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.joebuildsthings.frost.FrostViewModel
 import com.joebuildsthings.frost.data.Playlist
 import com.joebuildsthings.frost.ui.DialogTitle
+import com.joebuildsthings.frost.ui.FrostIcons
 import com.joebuildsthings.frost.ui.FrostSheet
 import com.joebuildsthings.frost.ui.GhostButton
 import com.joebuildsthings.frost.ui.GlassDialog
@@ -59,14 +56,14 @@ internal fun PlaylistMenu(vm: FrostViewModel, playlist: Playlist?, onClose: () -
     if (playlist != null) {
         FrostSheet(onClose) { close ->
             Box(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) { DialogTitle(playlist.name) }
-            MenuItem("Rename", Icons.Rounded.Edit) { close { renaming = playlist } }
-            MenuItem("Save as M3U file", Icons.Rounded.Share) {
+            MenuItem("Rename", FrostIcons.Edit) { close { renaming = playlist } }
+            MenuItem("Save as M3U file", FrostIcons.SaveFile) {
                 close {
                     exporting = playlist.id
                     exporter.launch(fileNameFor(playlist.name))
                 }
             }
-            MenuItem("Delete playlist", Icons.Rounded.Delete) { close { deleting = playlist } }
+            MenuItem("Delete playlist", FrostIcons.Delete) { close { deleting = playlist } }
         }
     }
 

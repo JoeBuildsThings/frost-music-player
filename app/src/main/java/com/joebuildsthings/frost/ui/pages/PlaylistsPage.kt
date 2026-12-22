@@ -19,9 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,7 +65,7 @@ fun PlaylistsPage(vm: FrostViewModel, state: LazyListState, bottomPad: Dp, topPa
         item(key = "title") { SectionTitle("Your playlists") }
         item(key = "new") {
             ListRow(title = "New playlist", subtitle = "", onClick = { creating = true }) {
-                IconBlock(Icons.Rounded.Add)
+                IconBlock(FrostIcons.Add)
             }
         }
         items(vm.playlists, key = { it.id }) { playlist ->
@@ -79,7 +76,7 @@ fun PlaylistsPage(vm: FrostViewModel, state: LazyListState, bottomPad: Dp, topPa
                 onClick = { onOpen(Overlay.Detail(DetailSource.Playlist(playlist.id))) },
                 onMore = { menuFor = playlist }
             ) {
-                Collage(remember(songs) { collageOf(songs) }, FrostIcons.QueueMusic)
+                Collage(remember(songs) { collageOf(songs) }, FrostIcons.Playlist)
             }
         }
     }
@@ -128,7 +125,7 @@ private enum class SmartList(val label: String, val source: DetailSource) {
 
     val icon: ImageVector
         get() = when (this) {
-            FAVORITES -> Icons.Rounded.Favorite
+            FAVORITES -> FrostIcons.Favorite
             RECENT -> FrostIcons.History
             MOST -> FrostIcons.MostPlayed
             ADDED -> FrostIcons.Added

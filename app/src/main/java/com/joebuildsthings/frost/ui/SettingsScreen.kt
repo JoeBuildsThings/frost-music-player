@@ -16,10 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -155,7 +151,7 @@ fun SettingsScreen(vm: FrostViewModel, bottomPad: Dp, onBack: () -> Unit, onOpen
                 item(key = "sound") { SectionTitle("Sound") }
                 if (vm.eqFreqs.isNotEmpty() && vm.eqMax > vm.eqMin) {
                     item(key = "eq") {
-                        SettingRow("Equalizer", equalizerNow(vm), Icons.AutoMirrored.Rounded.KeyboardArrowRight) {
+                        SettingRow("Equalizer", equalizerNow(vm), FrostIcons.ChevronRight) {
                             onOpen(Overlay.Equalizer)
                         }
                     }
@@ -200,7 +196,7 @@ fun SettingsScreen(vm: FrostViewModel, bottomPad: Dp, onBack: () -> Unit, onOpen
                         SettingRow(
                             "Hidden folders",
                             if (hidden == 0) "None" else countOf(hidden, "folder"),
-                            if (foldersOpen) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                            if (foldersOpen) FrostIcons.ChevronUp else FrostIcons.ChevronDown,
                             modifier = Modifier.semantics { stateDescription = if (foldersOpen) "Expanded" else "Collapsed" }
                         ) { foldersOpen = !foldersOpen }
                     }

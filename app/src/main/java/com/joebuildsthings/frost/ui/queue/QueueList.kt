@@ -25,8 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -336,7 +334,7 @@ private fun Swipeable(onRemove: () -> Unit, modifier: Modifier, content: @Compos
                 horizontalArrangement = if (left) Arrangement.Absolute.Left else Arrangement.Absolute.Right,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Rounded.Delete, contentDescription = null, tint = Ink, modifier = Modifier.size(24.dp))
+                Icon(FrostIcons.Delete, contentDescription = null, tint = Ink, modifier = Modifier.size(24.dp))
                 Text("Remove", color = Ink, style = FrostType.button, modifier = Modifier.padding(start = 8.dp))
             }
         }

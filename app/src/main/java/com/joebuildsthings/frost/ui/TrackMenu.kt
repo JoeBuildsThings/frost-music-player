@@ -10,13 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -110,7 +103,7 @@ private fun MenuLines(
             vm.playNext(track)
         }
     }
-    MenuItem("Add to queue", FrostIcons.QueueMusic) {
+    MenuItem("Add to queue", FrostIcons.AddToQueue) {
         close {
             vm.addToQueue(track)
             context.say("Added 1 song to the queue")
@@ -118,15 +111,15 @@ private fun MenuLines(
     }
     // A song playing from outside the library has no id, so nothing can be kept or shared for it.
     if (track.id > 0L) {
-        MenuItem("Add to playlist", FrostIcons.PlaylistAdd) { onStep(MenuStep.Playlists) }
+        MenuItem("Add to playlist", FrostIcons.AddToPlaylist) { onStep(MenuStep.Playlists) }
         MenuItem(
             if (favorite) "Remove from favorites" else "Add to favorites",
-            if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+            if (favorite) FrostIcons.Favorite else FrostIcons.FavoriteBorder,
             tint = if (favorite) Heart else InkMuted
         ) { close { vm.toggleFavorite(track.id) } }
     }
     if (artists.isNotEmpty()) {
-        MenuItem("Go to artist", Icons.Rounded.Person) {
+        MenuItem("Go to artist", FrostIcons.Artist) {
             if (artists.size > 1) {
                 onStep(MenuStep.Artists)
             } else {
@@ -140,10 +133,10 @@ private fun MenuLines(
         }
     }
     if (track.id > 0L) {
-        MenuItem("Edit info", Icons.Rounded.Edit) { onStep(MenuStep.Edit) }
-        MenuItem("Share", Icons.Rounded.Share) { close { shareTrack(context, track) } }
+        MenuItem("Edit info", FrostIcons.Edit) { onStep(MenuStep.Edit) }
+        MenuItem("Share", FrostIcons.Share) { close { shareTrack(context, track) } }
         if (playlistId != null) {
-            MenuItem("Remove from this playlist", FrostIcons.PlaylistRemove) {
+            MenuItem("Remove from this playlist", FrostIcons.RemoveFromPlaylist) {
                 close { vm.removeFromPlaylist(playlistId, track.id) }
             }
         }
@@ -161,7 +154,7 @@ fun ArtistSheet(artists: List<String>, onDismiss: () -> Unit) {
     FrostSheet(onDismiss) { close ->
         Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp)) { DialogTitle("Go to artist") }
         artists.forEach { name ->
-            MenuItem(name, Icons.Rounded.Person) { close { open(Overlay.Detail(DetailSource.Artist(name))) } }
+            MenuItem(name, FrostIcons.Artist) { close { open(Overlay.Detail(DetailSource.Artist(name))) } }
         }
     }
 }
@@ -199,7 +192,7 @@ fun EditInfoDialog(track: Track, vm: FrostViewModel, onDone: () -> Unit) {
             GhostButton("Restore file info", {
                 vm.resetTrack(track.id)
                 onDone()
-            }, Modifier.fillMaxWidth(), Icons.Rounded.Refresh)
+            }, Modifier.fillMaxWidth(), FrostIcons.Restore)
         }
         Spacer(Modifier.height(20.dp))
         DialogButtons("Save", onDone, save)

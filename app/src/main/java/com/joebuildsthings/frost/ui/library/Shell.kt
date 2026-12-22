@@ -16,9 +16,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -44,6 +41,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.joebuildsthings.frost.FrostViewModel
+import com.joebuildsthings.frost.ui.FrostIcons
 import com.joebuildsthings.frost.ui.FrostLoadingList
 import com.joebuildsthings.frost.ui.IconAction
 import com.joebuildsthings.frost.ui.LocalSelection
@@ -236,8 +234,8 @@ private fun Header(facts: HeaderFacts, onOpen: (Overlay) -> Unit) {
             }
         }
         if (!LocalSelection.current.active) {
-            IconAction(Icons.Rounded.Search, "Search", { onOpen(Overlay.Search) })
-            IconAction(Icons.Rounded.Settings, "Settings", { onOpen(Overlay.Settings) })
+            IconAction(FrostIcons.Search, "Search", { onOpen(Overlay.Search) })
+            IconAction(FrostIcons.Settings, "Settings", { onOpen(Overlay.Settings) })
         }
     }
 }

@@ -11,10 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -174,14 +170,14 @@ fun SelectionBar(
             finish(playNextLabel(picked.size))
             vm.playNext(picked)
         })
-        add(PickAction("Add to queue", FrostIcons.QueueMusic) {
+        add(PickAction("Add to queue", FrostIcons.AddToQueue) {
             vm.addToQueue(picked)
             finish("Added $count to the queue")
         })
-        add(PickAction("Add to playlist", FrostIcons.PlaylistAdd) { choosing = true })
+        add(PickAction("Add to playlist", FrostIcons.AddToPlaylist) { choosing = true })
         add(PickAction(
             "Favorite",
-            if (allFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+            if (allFavorite) FrostIcons.Favorite else FrostIcons.FavoriteBorder,
             tint = Heart,
             description = if (allFavorite) "Remove from favorites" else "Add to favorites"
         ) {
@@ -190,7 +186,7 @@ fun SelectionBar(
         })
         val from = selection.playlistId?.let { id -> vm.playlists.firstOrNull { it.id == id } }
         if (from != null) {
-            add(PickAction("Remove", FrostIcons.PlaylistRemove, description = "Remove from ${from.name}") {
+            add(PickAction("Remove", FrostIcons.RemoveFromPlaylist, description = "Remove from ${from.name}") {
                 vm.removeFromPlaylist(from.id, ids)
                 finish("Removed $count from ${from.name}")
             })
@@ -269,7 +265,7 @@ private fun PickHead(
     modifier: Modifier
 ) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        IconAction(Icons.Rounded.Close, "Stop selecting", onClose)
+        IconAction(FrostIcons.Close, "Stop selecting", onClose)
         Text(
             "$count selected",
             color = Ink,

@@ -19,9 +19,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -96,7 +93,7 @@ internal fun NowPlayingTitle(track: Track?, favorite: Boolean, onArtist: (() -> 
         }
         if (track != null) {
             IconAction(
-                if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                if (favorite) FrostIcons.Favorite else FrostIcons.FavoriteBorder,
                 if (favorite) "Remove from favorites" else "Add to favorites",
                 onFavorite,
                 tint = if (favorite) Heart else Ink,
@@ -202,7 +199,7 @@ internal fun Extras(
             Icon(FrostIcons.Lyrics, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
         }
         Extra("Queue", "Show queue", false, onQueue, each) { tint ->
-            Icon(FrostIcons.QueueMusic, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+            Icon(FrostIcons.Queue, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
         }
         val sleep = sleepLeft(vm)
         Extra(sleep?.label ?: "Sleep", sleep?.spoken ?: "Sleep timer is off", sleep != null, onSleep, each) { tint ->

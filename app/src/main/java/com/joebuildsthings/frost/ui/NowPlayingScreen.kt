@@ -22,9 +22,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -89,10 +86,10 @@ fun NowPlayingScreen(vm: FrostViewModel, cover: CoverColors?, onBack: () -> Unit
         )
     }
     val closeAction: @Composable () -> Unit = {
-        IconAction(Icons.Rounded.KeyboardArrowDown, "Close player", close, iconSize = 32.dp)
+        IconAction(FrostIcons.ChevronDown, "Close player", close, iconSize = 32.dp)
     }
     val moreAction: @Composable () -> Unit = {
-        IconAction(Icons.Rounded.MoreVert, "More options", { popup = Popup.More }, enabled = track != null)
+        IconAction(FrostIcons.More, "More options", { popup = Popup.More }, enabled = track != null)
     }
 
     Box(

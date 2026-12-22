@@ -138,7 +138,6 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics:1.9.4")
     implementation("androidx.compose.foundation:foundation:1.9.4")
     implementation("androidx.compose.material3:material3:1.4.0")
-    implementation("androidx.compose.material:material-icons-core:1.7.8")
     implementation("androidx.media3:media3-exoplayer:1.10.1")
     implementation("androidx.media3:media3-extractor:1.10.1")
     implementation("androidx.media3:media3-session:1.10.1")
