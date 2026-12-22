@@ -7,14 +7,14 @@ import org.junit.Test
 class DeckTest {
 
     private val ids = listOf(10L, 11L, 12L, 13L)
-    private val plain = deckOf(ids, listOf(0, 1, 2, 3), current = 1, repeats = false)
-    private val round = deckOf(ids, listOf(0, 1, 2, 3), current = 1, repeats = true)
+    private val plain = deckOf(ids, repeats = false)
+    private val round = deckOf(ids, repeats = true)
 
     @Test
     fun aPagePerSongInPlayingOrder() {
         assertEquals(listOf(0, 1, 2, 3), plain.pages)
-        val shuffled = deckOf(ids, listOf(2, 0, 3, 1), current = 0, repeats = false)
-        assertEquals(listOf(2, 0, 3, 1), shuffled.pages)
+        val shuffled = shuffledDeck(ids, before = 2, current = 0, after = 3)
+        assertEquals(listOf(2, 0, 3), shuffled.pages)
         assertEquals(1, shuffled.pageOf(0))
         assertEquals(-1, shuffled.pageOf(9))
     }
@@ -25,20 +25,20 @@ class DeckTest {
         assertEquals(1, round.pageOf(0))
         assertEquals(4, round.pageOf(3))
         assertEquals(-1, round.pageOf(9))
-        assertEquals(listOf(0), deckOf(listOf(10L), listOf(0), 0, repeats = true).pages)
+        assertEquals(listOf(0), deckOf(listOf(10L), repeats = true).pages)
     }
 
     @Test
-    fun anUnknownOrderOnlyHasNeighbours() {
-        val deck = deckOf(ids, null, current = 2, repeats = false)
-        assertEquals(listOf(UNKNOWN, 2, UNKNOWN), deck.pages)
+    fun aShuffledQueueShowsItsRealNeighbours() {
+        val deck = shuffledDeck(ids, before = 3, current = 2, after = 0)
+        assertEquals(listOf(3, 2, 0), deck.pages)
         assertEquals(1, deck.pageOf(2))
-        assertEquals(listOf(0), deckOf(listOf(10L), null, 0, repeats = false).pages)
+        assertEquals(listOf(0), shuffledDeck(listOf(10L), before = -1, current = 0, after = -1).pages)
     }
 
     @Test
     fun anEmptyQueueHasNothingToShow() {
-        val deck = deckOf(emptyList(), emptyList(), current = 0, repeats = true)
+        val deck = deckOf(emptyList(), repeats = true)
         assertEquals(emptyList<Int>(), deck.pages)
         assertEquals(-1, deck.pageOf(0))
         assertEquals(Step.Stay, nextStep(deck, shown = 0, agreed = 0, current = 0))
@@ -46,8 +46,8 @@ class DeckTest {
 
     @Test
     fun otherSongsInTheSamePlacesAreAnotherDeck() {
-        assertNotEquals(plain, deckOf(listOf(10L, 11L, 12L, 99L), listOf(0, 1, 2, 3), 1, repeats = false))
-        assertEquals(plain, deckOf(ids.toList(), listOf(0, 1, 2, 3), 3, repeats = false))
+        assertNotEquals(plain, deckOf(listOf(10L, 11L, 12L, 99L), repeats = false))
+        assertEquals(plain, deckOf(ids.toList(), repeats = false))
     }
 
     @Test
@@ -78,7 +78,7 @@ class DeckTest {
 
     @Test
     fun aRefusedSwipeGoesBack() {
-        val deck = deckOf(ids, null, current = 2, repeats = false)
+        val deck = shuffledDeck(ids, before = 3, current = 2, after = 0)
         assertEquals(Step.Play(2), nextStep(deck, shown = 2, agreed = 1, current = 2))
         assertEquals(Step.Follow(1, glide = true), nextStep(deck, shown = 2, agreed = 2, current = 2))
     }

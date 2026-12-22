@@ -136,6 +136,7 @@ fun SearchScreen(vm: FrostViewModel, bottomPad: Dp, onBack: () -> Unit, onOpen: 
         // The library is still being read, which takes a blink.
         if (results == null && query.isNotBlank()) return@PageFrame
         val lately = remember(vm.recent, vm.tracks) { beforeTyping(vm) }
+        SelectableSongs(results?.songs ?: lately.songs)
         if (results == null && lately.songs.isEmpty()) {
             EmptyNote(
                 "No songs yet",

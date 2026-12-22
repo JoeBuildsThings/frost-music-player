@@ -66,6 +66,7 @@ fun DetailScreen(source: DetailSource, vm: FrostViewModel, bottomPad: Dp, onBack
     // The bar takes over the title at the moment the big one has left the screen.
     val titleGone by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || titleEnd < barPx } }
     val topPad = with(density) { barPx.toDp() }
+    SelectableSongs(tracks)
 
     Box(Modifier.fillMaxSize()) {
         if (!vm.scanned) {

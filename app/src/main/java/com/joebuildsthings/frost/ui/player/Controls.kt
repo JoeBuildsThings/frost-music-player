@@ -69,7 +69,7 @@ import kotlinx.coroutines.delay
 
 /** What is playing, who by, and whether it is a favorite. */
 @Composable
-internal fun NowPlayingTitle(track: Track?, favorite: Boolean, onArtist: (String) -> Unit, onFavorite: () -> Unit) {
+internal fun NowPlayingTitle(track: Track?, favorite: Boolean, onArtist: (() -> Unit)?, onFavorite: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -89,7 +89,7 @@ internal fun NowPlayingTitle(track: Track?, favorite: Boolean, onArtist: (String
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClickLabel = "Open artist", role = Role.Button) { onArtist(track.artist) }
+                        .clickable(enabled = onArtist != null, onClickLabel = "Open artist", role = Role.Button) { onArtist?.invoke() }
                         .padding(top = 2.dp, bottom = 10.dp)
                 )
             }

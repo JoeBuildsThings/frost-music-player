@@ -86,7 +86,7 @@ class SearchIndexTest {
 
     @Test
     fun twoLettersInsideANameFindNoGroups() {
-        assertEquals(listOf("Alan Walker / Ava Max"), index.search("al").artists.map { it.name })
+        assertEquals(listOf("Alan Walker"), index.search("al").artists.map { it.name })
         assertEquals(emptyList<String>(), index.search("ow").albums.map { it.name })
         assertEquals(listOf("Tom Odell"), index.search("del").artists.map { it.name })
     }

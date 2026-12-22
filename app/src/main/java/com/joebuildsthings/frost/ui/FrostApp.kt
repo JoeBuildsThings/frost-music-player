@@ -328,7 +328,8 @@ private fun Dock(
         SelectionBar(
             vm,
             selection,
-            modifier.onSizeChanged { size.picking = (with(density) { it.height.toDp() } - navBottom).coerceAtLeast(0.dp) }
+            modifier.onSizeChanged { size.picking = (with(density) { it.height.toDp() } - navBottom).coerceAtLeast(0.dp) },
+            haze
         )
         return
     }

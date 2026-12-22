@@ -171,7 +171,7 @@ fun SelectionBar(
             finish("Playing $count")
         })
         add(PickAction("Play next", FrostIcons.PlayNext) {
-            finish(playNextLabel(vm, picked.size))
+            finish(playNextLabel(picked.size))
             vm.playNext(picked)
         })
         add(PickAction("Add to queue", FrostIcons.QueueMusic) {
@@ -257,12 +257,7 @@ fun SelectionBar(
     }
 }
 
-/** With shuffle on the player places added songs at random, so promising "next" would be untrue. */
-internal fun playNextLabel(vm: FrostViewModel, n: Int): String = when {
-    vm.shuffle && vm.queue.isNotEmpty() -> "Added ${countOf(n, "song")} to the shuffled queue"
-    n == 1 -> "Playing next"
-    else -> "Playing ${countOf(n, "song")} next"
-}
+internal fun playNextLabel(n: Int): String = if (n == 1) "Playing next" else "Playing ${countOf(n, "song")} next"
 
 @Composable
 private fun PickHead(

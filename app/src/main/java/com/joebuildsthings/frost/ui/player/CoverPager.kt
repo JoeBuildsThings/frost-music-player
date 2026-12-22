@@ -67,11 +67,14 @@ private class Shown(val deck: Deck, val tracks: List<Track>)
 internal fun CoverPager(vm: FrostViewModel, maxCover: Dp, sideGap: Dp, modifier: Modifier = Modifier) {
     val queue = vm.queue
     val index = vm.queueIndex
-    val order = playOrder(vm)
     val repeats = vm.repeatMode == Player.REPEAT_MODE_ALL
-    // Only a deck of unknown neighbours is built around the current song.
-    val latest = remember(queue, order, repeats, if (order == null) index else 0) {
-        Shown(deckOf(queue.map { it.id }, order, index, repeats), queue)
+    val ids = remember(queue) { queue.map { it.id } }
+    val latest = if (vm.shuffle) {
+        val before = vm.previousIndex
+        val after = vm.nextIndex
+        remember(queue, before, index, after) { Shown(shuffledDeck(ids, before, index, after), queue) }
+    } else {
+        remember(queue, repeats) { Shown(deckOf(ids, repeats), queue) }
     }
     var touched by remember { mutableStateOf(false) }
     // A queue that changes under the finger waits for it to lift, or the cover would be torn away.
@@ -97,7 +100,7 @@ internal fun CoverPager(vm: FrostViewModel, maxCover: Dp, sideGap: Dp, modifier:
             }
         }
         LaunchedEffect(pager) {
-            keepInStep(pager, deck, { current }) { page -> playPage(vm, deck, page) }
+            keepInStep(pager, deck, { current }) { page -> vm.skipTo(deck.pages[page]) }
         }
 
         HorizontalPager(
@@ -119,34 +122,6 @@ internal fun CoverPager(vm: FrostViewModel, maxCover: Dp, sideGap: Dp, modifier:
                         .aspectRatio(1f)
                 )
             }
-        }
-    }
-}
-
-/**
- * The queue in the order it will play, or null when that is not known. The player keeps a
- * shuffled order of its own that the view model does not pass on yet.
- */
-private fun playOrder(vm: FrostViewModel): List<Int>? = if (vm.shuffle) null else vm.queue.indices.toList()
-
-/**
- * Plays the song on [page] without waking a paused player. The view model can only jump to a song
- * by starting it, so a paused queue is walked there, which also gets the order right in shuffle.
- */
-private fun playPage(vm: FrostViewModel, deck: Deck, page: Int) {
-    val index = deck.pages[page]
-    if (index != UNKNOWN && vm.playWhenReady) {
-        vm.jumpTo(index)
-        return
-    }
-    val steps = page - deck.pageOf(vm.queueIndex)
-    repeat(abs(steps)) {
-        if (steps > 0) {
-            vm.next()
-        } else {
-            // Further in, "previous" would only go back to the start of the same song.
-            vm.seekTo(0L)
-            vm.previous()
         }
     }
 }

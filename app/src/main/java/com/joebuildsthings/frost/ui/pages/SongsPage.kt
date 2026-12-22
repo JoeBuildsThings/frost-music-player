@@ -39,6 +39,7 @@ import com.joebuildsthings.frost.ui.FrostIcons
 import com.joebuildsthings.frost.ui.GhostButton
 import com.joebuildsthings.frost.ui.LocalSelection
 import com.joebuildsthings.frost.ui.Overlay
+import com.joebuildsthings.frost.ui.SelectableSongs
 import com.joebuildsthings.frost.ui.TrackMenu
 import com.joebuildsthings.frost.ui.library.FastScroll
 import com.joebuildsthings.frost.ui.library.PageNote
@@ -90,6 +91,7 @@ fun SongsPage(
     var menuTrack by remember { mutableStateOf<Track?>(null) }
     var sorting by remember { mutableStateOf(false) }
     val sort = vm.sortMode
+    SelectableSongs(tracks)
 
     when {
         vm.tracks.isEmpty() && vm.allFolders.isNotEmpty() -> PageNote(

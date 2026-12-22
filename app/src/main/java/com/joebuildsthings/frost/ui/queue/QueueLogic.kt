@@ -106,3 +106,18 @@ internal fun lengthLabel(ms: Long): String {
         else -> "$hours hr $rest min"
     }
 }
+
+/**
+ * What the queue lost between [before] and [now], a song queued twice counting twice. Songs that were
+ * about to play, [next], come first and in that order.
+ */
+internal fun missingFrom(now: List<Track>, before: List<Track>, next: List<Track>): List<Track> {
+    val gone = HashMap<Long, Int>()
+    before.forEach { gone[it.id] = (gone[it.id] ?: 0) + 1 }
+    now.forEach { gone[it.id] = (gone[it.id] ?: 0) - 1 }
+    return (next + before).filter { track ->
+        val left = gone[track.id] ?: 0
+        if (left > 0) gone[track.id] = left - 1
+        left > 0
+    }
+}

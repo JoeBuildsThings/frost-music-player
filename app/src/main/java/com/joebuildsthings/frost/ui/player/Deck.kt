@@ -2,9 +2,6 @@ package com.joebuildsthings.frost.ui.player
 
 import kotlin.math.abs
 
-/** Stands in for a neighbour that exists but is not known, see [deckOf]. */
-internal const val UNKNOWN = -1
-
 /**
  * The queue as a row of covers to swipe through. [pages] holds a queue index per page, in the
  * order the songs will play. When the queue repeats, an extra page at each end shows the song
@@ -21,17 +18,16 @@ internal data class Deck(val pages: List<Int>, val ids: List<Long>, private val 
     }
 }
 
-/**
- * [order] is the queue in playing order, or null while shuffle is on and the order cannot be
- * told. Then only the two neighbours exist, as pages that say nothing about what is on them.
- */
-internal fun deckOf(ids: List<Long>, order: List<Int>?, current: Int, repeats: Boolean): Deck = when {
+/** The queue as it is stored, for when it plays in that order. */
+internal fun deckOf(ids: List<Long>, repeats: Boolean): Deck = when {
     ids.isEmpty() -> Deck(emptyList(), ids, false)
-    order == null || order.size != ids.size ->
-        if (ids.size == 1) Deck(listOf(current), ids, false) else Deck(listOf(UNKNOWN, current, UNKNOWN), ids, false)
-    repeats && ids.size > 1 -> Deck(listOf(order.last()) + order + order.first(), ids, true)
-    else -> Deck(order, ids, false)
+    repeats && ids.size > 1 -> Deck(listOf(ids.lastIndex) + ids.indices + 0, ids, true)
+    else -> Deck(ids.indices.toList(), ids, false)
 }
+
+/** A shuffled queue: the playing song with the ones that really come [before] and [after] it, -1 for none. */
+internal fun shuffledDeck(ids: List<Long>, before: Int, current: Int, after: Int): Deck =
+    Deck(listOf(before, current, after).filter { it in ids.indices }, ids, false)
 
 internal sealed interface Step {
     data object Stay : Step

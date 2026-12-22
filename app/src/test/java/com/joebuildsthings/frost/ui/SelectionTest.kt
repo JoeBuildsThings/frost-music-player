@@ -68,16 +68,15 @@ class SelectionTest {
     @Test
     fun severalArtistsLeadToTheirOwnPages() {
         val known = setOf("Sean Paul", "Keyshia Cole", "AC/DC")
-        assertEquals(listOf("Sean Paul", "Keyshia Cole"), artistTargets("Sean Paul / Keyshia Cole", known))
-        assertEquals(listOf("Sean Paul"), artistTargets("Sean Paul / Nobody", known))
-        assertEquals(listOf("AC/DC"), artistTargets("AC/DC", known))
+        assertEquals(listOf("Sean Paul", "Keyshia Cole"), artistTargets("Sean Paul / Keyshia Cole") { it.takeIf(known::contains) })
+        assertEquals(listOf("Sean Paul"), artistTargets("Sean Paul / Nobody") { it.takeIf(known::contains) })
+        assertEquals(listOf("AC/DC"), artistTargets("AC/DC") { it.takeIf(known::contains) })
     }
 
     @Test
-    fun aJointNameIsUsedWhileItHasItsOwnPage() {
-        assertEquals(listOf("A / B"), artistTargets("A / B", setOf("A / B")))
-        assertEquals(emptyList<String>(), artistTargets("Unknown artist", setOf("Unknown artist")))
-        assertEquals(emptyList<String>(), artistTargets("", emptySet()))
+    fun anUnknownArtistLeadsNowhere() {
+        assertEquals(emptyList<String>(), artistTargets("Unknown artist") { it })
+        assertEquals(emptyList<String>(), artistTargets("") { it })
     }
 
     @Test

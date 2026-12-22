@@ -2,6 +2,7 @@ package com.joebuildsthings.frost.ui
 
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,22 +18,22 @@ import com.joebuildsthings.frost.ui.queue.say
 @Composable
 fun QueueSheet(vm: FrostViewModel, onDismiss: () -> Unit) {
     val player = remember(vm) { PlayerQueue(vm) }
+    val songs by remember(player) { derivedStateOf { player.songs() } }
     val context = LocalContext.current
     var naming by remember { mutableStateOf(false) }
 
     FrostSheet(onDismiss, scrolls = false) {
         QueuePanel(
             // Read as functions, so a changed queue only redraws the list and not the sheet around it.
-            queue = { vm.queue },
-            index = { vm.queueIndex },
+            queue = { songs },
+            index = player::index,
             playing = vm.playWhenReady,
-            shuffle = vm.shuffle,
             onTap = player::tap,
-            onMove = vm::moveInQueue,
+            onMove = player::move,
             onRemove = player::remove,
             onClear = player::clearUpNext,
             onSave = { naming = true },
-            onShuffleOff = { if (vm.shuffle) vm.toggleShuffle() },
+            cut = player.cut,
             modifier = Modifier.fillMaxHeight(0.94f)
         )
     }

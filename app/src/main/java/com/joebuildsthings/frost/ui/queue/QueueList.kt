@@ -103,7 +103,6 @@ internal class QueueCalls(
 internal fun QueueList(
     state: QueueListState,
     playing: Boolean,
-    arrangeable: Boolean,
     calls: QueueCalls,
     modifier: Modifier = Modifier,
     bottomPad: PaddingValues = PaddingValues(bottom = 8.dp)
@@ -153,8 +152,7 @@ internal fun QueueList(
     Box(
         modifier
             .clipToBounds()
-            .pointerInput(state, arrangeable, rtl) {
-                if (!arrangeable) return@pointerInput
+            .pointerInput(state, rtl) {
                 dragByHandle(
                     onHandle = { x -> if (rtl) x <= HandleWidth.toPx() else x >= size.width - HandleWidth.toPx() },
                     onLift = { y ->
@@ -210,13 +208,12 @@ internal fun QueueList(
                         track = entry.track,
                         current = index == state.playingIndex,
                         playing = playing,
-                        passed = arrangeable && index < state.playingIndex,
-                        handle = arrangeable,
+                        passed = index < state.playingIndex,
                         modifier = Modifier
                             .semantics {
                                 customActions = rowActions(
-                                    up = arrangeable && index > 0,
-                                    down = arrangeable && index < entries.lastIndex,
+                                    up = index > 0,
+                                    down = index < entries.lastIndex,
                                     onStep = { step(entry.key, it) },
                                     onRemove = { remove(entry.key) }
                                 )
@@ -248,7 +245,6 @@ internal fun QueueList(
                     current = entries.getOrNull(state.playingIndex)?.key == entry.key,
                     playing = playing,
                     passed = false,
-                    handle = true,
                     modifier = Modifier
                 )
             }
@@ -358,7 +354,6 @@ private fun QueueRow(
     current: Boolean,
     playing: Boolean,
     passed: Boolean,
-    handle: Boolean,
     modifier: Modifier
 ) {
     val panel = PanelSurface
@@ -370,7 +365,7 @@ private fun QueueRow(
         modifier
             .fillMaxWidth()
             .semantics { if (current) stateDescription = if (playing) "Playing" else "Paused" }
-            .padding(start = 20.dp, end = if (handle) 4.dp else 20.dp)
+            .padding(start = 20.dp, end = 4.dp)
             .heightIn(min = 64.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -408,10 +403,8 @@ private fun QueueRow(
                 )
             }
         }
-        if (handle) {
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                Icon(FrostIcons.DragHandle, contentDescription = null, tint = InkMuted, modifier = Modifier.size(24.dp))
-            }
+        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            Icon(FrostIcons.DragHandle, contentDescription = null, tint = InkMuted, modifier = Modifier.size(24.dp))
         }
     }
 }

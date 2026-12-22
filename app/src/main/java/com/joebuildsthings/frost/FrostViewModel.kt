@@ -66,9 +66,6 @@ import kotlinx.coroutines.withContext
 private const val TAG = "Frost"
 private const val MAX_IMPORT_BYTES = 4 * 1024 * 1024
 
-/** More upcoming songs than anyone scrolls through, few enough to work out on every change. */
-private const val MAX_PLAY_ORDER = 1_000
-
 /** What the lyrics view shows for the current song. */
 sealed interface LyricsState {
     data object Idle : LyricsState
@@ -1143,5 +1140,10 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         // shutdown lets already queued saves finish.
         io.shutdown()
         super.onCleared()
+    }
+
+    companion object {
+        /** More upcoming songs than anyone scrolls through, few enough to work out on every change. */
+        const val MAX_PLAY_ORDER = 1_000
     }
 }

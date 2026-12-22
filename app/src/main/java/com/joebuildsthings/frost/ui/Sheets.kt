@@ -316,7 +316,7 @@ fun NameDialog(
     }
 }
 
-private val SleepChoices = listOf(
+internal val SleepChoices = listOf(
     FrostSession.SLEEP_END_OF_TRACK to "End of song",
     15 to "15 minutes",
     30 to "30 minutes",

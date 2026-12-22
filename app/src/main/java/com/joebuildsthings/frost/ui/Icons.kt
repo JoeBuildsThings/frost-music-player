@@ -93,6 +93,8 @@ object FrostIcons {
         glyph(
             "Added",
             "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16z M11 7h2v4h4v2h-4v4h-2v-4H7v-2h4V7z"
+        )
+    }
     val DragHandle: ImageVector by lazy { glyph("DragHandle", "M20 9H4v2h16V9zM4 15h16v-2H4v2z") }
     val PlayNext: ImageVector by lazy {
         glyph("PlayNext", "M19 9H2v2h17V9zM19 5H2v2h17V5zM2 15h13v-2H2v2zM17 13v6l5-3-5-3z")

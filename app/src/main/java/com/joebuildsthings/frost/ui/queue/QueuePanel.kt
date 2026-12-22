@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,7 +34,6 @@ import com.joebuildsthings.frost.data.Track
 import com.joebuildsthings.frost.ui.DialogTitle
 import com.joebuildsthings.frost.ui.EmptyNote
 import com.joebuildsthings.frost.ui.FrostIcons
-import com.joebuildsthings.frost.ui.GhostButton
 import com.joebuildsthings.frost.ui.countOf
 import com.joebuildsthings.frost.ui.theme.FrostType
 import com.joebuildsthings.frost.ui.theme.Ink
@@ -56,13 +54,13 @@ internal fun QueuePanel(
     queue: () -> List<Track>,
     index: () -> Int,
     playing: Boolean,
-    shuffle: Boolean,
+    /** The list ends before the queue does. */
+    cut: Boolean,
     onTap: (Int) -> Unit,
     onMove: (from: Int, to: Int) -> Unit,
     onRemove: (Int) -> () -> Unit,
     onClear: () -> () -> Unit,
     onSave: () -> Unit,
-    onShuffleOff: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val songs = queue()
@@ -97,7 +95,7 @@ internal fun QueuePanel(
     )
 
     Column(modifier.fillMaxWidth()) {
-        Heading(songs, now, shuffle, onShuffleOff)
+        Heading(songs, now, cut)
         if (songs.isEmpty()) {
             Box(Modifier.weight(1f)) {
                 EmptyNote(
@@ -112,7 +110,6 @@ internal fun QueuePanel(
                 QueueList(
                     state = state,
                     playing = playing,
-                    arrangeable = !shuffle,
                     calls = calls,
                     modifier = Modifier.fillMaxSize(),
                     // Lets the last rows scroll clear of the undo bar.
@@ -128,7 +125,7 @@ internal fun QueuePanel(
                     FrostIcons.PlaylistRemove,
                     onClick = { undo = Undo("Up next cleared", onClear()) },
                     modifier = Modifier.weight(1f),
-                    enabled = if (shuffle) songs.size > 1 else now < songs.lastIndex
+                    enabled = now < songs.lastIndex
                 )
             }
         }
@@ -136,12 +133,12 @@ internal fun QueuePanel(
 }
 
 @Composable
-private fun Heading(songs: List<Track>, now: Int, shuffle: Boolean, onShuffleOff: () -> Unit) {
-    val summary = remember(songs, now, shuffle) {
+private fun Heading(songs: List<Track>, now: Int, cut: Boolean) {
+    val summary = remember(songs, now, cut) {
         when {
             songs.isEmpty() -> ""
-            shuffle -> "Shuffle is on, so these play in a mixed order. Turn it off to arrange them."
             now >= songs.lastIndex -> "Nothing up next"
+            cut -> "The next ${countOf(songs.size - 1, "song")}. More play after these."
             else -> {
                 val rest = songs.subList(now + 1, songs.size)
                 "${countOf(rest.size, "song")} up next, ${lengthLabel(rest.sumOf { it.durationMs })}"
@@ -152,10 +149,6 @@ private fun Heading(songs: List<Track>, now: Int, shuffle: Boolean, onShuffleOff
         DialogTitle("Queue")
         if (summary.isNotEmpty()) {
             Text(summary, color = InkMuted, style = FrostType.detail, modifier = Modifier.padding(top = 2.dp))
-        }
-        if (shuffle && songs.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            GhostButton("Turn off shuffle", onShuffleOff, icon = FrostIcons.Shuffle)
         }
     }
 }

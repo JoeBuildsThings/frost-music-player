@@ -50,7 +50,7 @@ import com.joebuildsthings.frost.ui.player.rememberPlayhead
 import com.joebuildsthings.frost.ui.theme.CoverColors
 import com.joebuildsthings.frost.ui.theme.frostBackground
 
-private enum class Popup { More, Queue, Sleep }
+private enum class Popup { More, Queue, Sleep, Artists }
 
 /** On a tablet the cover and controls stop growing here. */
 private val MaxCover = 520.dp
@@ -67,6 +67,10 @@ fun NowPlayingScreen(vm: FrostViewModel, cover: CoverColors?, onBack: () -> Unit
     val close = { leaving.once(onBack) }
     val open: (Overlay) -> Unit = { page -> leaving.once { onOpen(page) } }
 
+    val artists = remember(track?.artist, vm.artists) {
+        artistTargets(track?.artist.orEmpty()) { vm.artistNamed(it)?.name }
+    }
+
     val stage: @Composable (Modifier, Dp) -> Unit = { modifier, sideGap ->
         Stage(vm, lyricsOpen && track != null, sideGap, modifier)
     }
@@ -77,7 +81,11 @@ fun NowPlayingScreen(vm: FrostViewModel, cover: CoverColors?, onBack: () -> Unit
             lyricsOpen = lyricsOpen,
             onLyrics = { lyricsOpen = !lyricsOpen },
             onPopup = { popup = it },
-            onArtist = { open(Overlay.Detail(DetailSource.Artist(it))) }
+            onArtist = when (artists.size) {
+                0 -> null
+                1 -> ({ open(Overlay.Detail(DetailSource.Artist(artists.first()))) })
+                else -> ({ popup = Popup.Artists })
+            }
         )
     }
     val closeAction: @Composable () -> Unit = {
@@ -156,6 +164,7 @@ fun NowPlayingScreen(vm: FrostViewModel, cover: CoverColors?, onBack: () -> Unit
         }
         Popup.Queue -> QueueSheet(vm) { popup = null }
         Popup.Sleep -> SleepSheet(vm) { popup = null }
+        Popup.Artists -> CompositionLocalProvider(LocalOpen provides open) { ArtistSheet(artists) { popup = null } }
         null -> Unit
     }
 }
@@ -187,7 +196,7 @@ private fun Controls(
     lyricsOpen: Boolean,
     onLyrics: () -> Unit,
     onPopup: (Popup) -> Unit,
-    onArtist: (String) -> Unit
+    onArtist: (() -> Unit)?
 ) {
     val track = vm.current
     val head = rememberPlayhead(vm)

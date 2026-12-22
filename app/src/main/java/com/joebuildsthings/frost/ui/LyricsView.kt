@@ -55,8 +55,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.joebuildsthings.frost.FrostViewModel
 import com.joebuildsthings.frost.LyricsState
 import com.joebuildsthings.frost.data.Track
-import com.joebuildsthings.frost.lyrics.LyricLine
 import com.joebuildsthings.frost.lyrics.Lrc
+import com.joebuildsthings.frost.lyrics.LyricLine
+import com.joebuildsthings.frost.lyrics.LyricsOrigin
 import com.joebuildsthings.frost.ui.theme.FrostType
 import com.joebuildsthings.frost.ui.theme.Ink
 import com.joebuildsthings.frost.ui.theme.InkMuted
@@ -89,8 +90,8 @@ fun LyricsPanel(vm: FrostViewModel, track: Track?, modifier: Modifier = Modifier
             is LyricsState.Ready -> {
                 val lyrics = state.lyrics
                 when {
-                    lyrics.isSynced -> SyncedLyrics(vm, lyrics.synced)
-                    lyrics.plain.isNotEmpty() -> PlainLyrics(lyrics.plain)
+                    lyrics.isSynced -> SyncedLyrics(vm, lyrics.synced, lyrics.origin)
+                    lyrics.plain.isNotEmpty() -> PlainLyrics(lyrics.plain, lyrics.origin)
                     else -> LyricsNote("No words in this one", "This song is instrumental.")
                 }
             }
@@ -111,7 +112,7 @@ fun LyricsPanel(vm: FrostViewModel, track: Track?, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun SyncedLyrics(vm: FrostViewModel, lines: List<LyricLine>) {
+private fun SyncedLyrics(vm: FrostViewModel, lines: List<LyricLine>, origin: LyricsOrigin) {
     val listState = rememberLazyListState()
     var active by remember(lines) { mutableIntStateOf(Lrc.activeIndex(lines, vm.positionMs())) }
     var browsing by remember { mutableStateOf(false) }
@@ -160,7 +161,7 @@ private fun SyncedLyrics(vm: FrostViewModel, lines: List<LyricLine>) {
                     browsing = false
                 }
             }
-            item(key = "source") { LyricsSource() }
+            item(key = "source") { LyricsSource(origin) }
         }
     }
 }
@@ -187,7 +188,7 @@ private fun LyricRow(text: String, current: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PlainLyrics(lines: List<String>) {
+private fun PlainLyrics(lines: List<String>, origin: LyricsOrigin) {
     LazyColumn(
         contentPadding = PaddingValues(vertical = 32.dp),
         modifier = Modifier
@@ -209,13 +210,14 @@ private fun PlainLyrics(lines: List<String>) {
                 modifier = Modifier.padding(top = 28.dp)
             )
         }
-        item(key = "source") { LyricsSource() }
+        item(key = "source") { LyricsSource(origin) }
     }
 }
 
 @Composable
-private fun LyricsSource() {
-    Text("Lyrics from LRCLIB", color = InkMuted, style = FrostType.detail, modifier = Modifier.padding(top = 12.dp))
+private fun LyricsSource(origin: LyricsOrigin) {
+    val text = if (origin == LyricsOrigin.FILE) "Lyrics from your music files" else "Lyrics from LRCLIB"
+    Text(text, color = InkMuted, style = FrostType.detail, modifier = Modifier.padding(top = 12.dp))
 }
 
 /** Placeholder lines while lyrics load. */

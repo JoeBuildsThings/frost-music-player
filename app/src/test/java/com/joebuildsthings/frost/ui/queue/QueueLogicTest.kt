@@ -136,4 +136,15 @@ class QueueLogicTest {
         assertEquals("Added 2 songs to Gym, 1 already there", addedLabel(3, 2, "Gym"))
         assertEquals("Already in Gym", addedLabel(3, 0, "Gym"))
     }
+
+    @Test
+    fun undoBringsBackEveryLostSongInPlayingOrder() {
+        fun songs(vararg ids: Int) = ids.map {
+            Track(it.toLong(), "$it", "", "", 0L, 0, 0L, "")
+        }
+        // 1 is queued twice and one of them stayed, 5 and 4 were about to play in that order.
+        val back = missingFrom(now = songs(1, 2), before = songs(1, 2, 1, 4, 5, 6), next = songs(5, 1, 4))
+        assertEquals(listOf(5L, 1L, 4L, 6L), back.map { it.id })
+        assertEquals(emptyList<Track>(), missingFrom(songs(1), songs(1), songs()))
+    }
 }

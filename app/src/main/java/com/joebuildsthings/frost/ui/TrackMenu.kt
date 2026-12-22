@@ -30,6 +30,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.joebuildsthings.frost.FrostViewModel
 import com.joebuildsthings.frost.data.Track
+import com.joebuildsthings.frost.data.UNKNOWN_ARTIST
+import com.joebuildsthings.frost.data.artistNames
 import com.joebuildsthings.frost.ui.queue.PlaylistSheet
 import com.joebuildsthings.frost.ui.queue.say
 import com.joebuildsthings.frost.ui.theme.FrostType
@@ -44,20 +46,14 @@ fun TrackMenu(track: Track, vm: FrostViewModel, onDismiss: () -> Unit, playlistI
     var step by remember { mutableStateOf(MenuStep.Menu) }
     // Set as soon as a line leads somewhere, so the sheet sliding away does not end the whole menu.
     var next by remember { mutableStateOf<MenuStep?>(null) }
-    val open = LocalOpen.current
     val artists = remember(track.artist, vm.artists) {
-        artistTargets(track.artist, vm.artists.mapTo(HashSet()) { it.name })
+        artistTargets(track.artist) { vm.artistNamed(it)?.name }
     }
 
     when (step) {
         MenuStep.Edit -> EditInfoDialog(track, vm, onDismiss)
         MenuStep.Playlists -> PlaylistSheet(vm, listOf(track.id), onDismiss)
-        MenuStep.Artists -> FrostSheet(onDismiss) { close ->
-            Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp)) { DialogTitle("Go to artist") }
-            artists.forEach { name ->
-                MenuItem(name, Icons.Rounded.Person) { close { open(Overlay.Detail(DetailSource.Artist(name))) } }
-            }
-        }
+        MenuStep.Artists -> ArtistSheet(artists, onDismiss)
         MenuStep.Menu -> FrostSheet(onDismiss = { if (next == null) onDismiss() }) { close ->
             MenuLines(
                 track = track,
@@ -110,7 +106,7 @@ private fun MenuLines(
     }
     MenuItem("Play next", FrostIcons.PlayNext) {
         close {
-            context.say(playNextLabel(vm, 1))
+            context.say(playNextLabel(1))
             vm.playNext(track)
         }
     }
@@ -154,19 +150,20 @@ private fun MenuLines(
     }
 }
 
-/**
- * Stands in for artistNames in the data package until that lands. Only splits on a slash with
- * spaces around it, so "AC/DC" stays whole.
- */
-private fun splitArtists(raw: String): List<String> =
-    raw.split(" / ").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+/** The artist pages a song leads to. [find] gives the name a page goes by, or null when there is none. */
+internal fun artistTargets(raw: String, find: (String) -> String?): List<String> =
+    artistNames(raw).filter { it != UNKNOWN_ARTIST }.mapNotNull(find).distinct()
 
-private val NoArtist = setOf("unknown artist", "<unknown>", "unknown")
-
-/** The artist pages a song leads to. [known] holds the names that have a page. */
-internal fun artistTargets(raw: String, known: Set<String>): List<String> {
-    val found = splitArtists(raw).filter { it in known }
-    return found.ifEmpty { listOf(raw).filter { it in known } }.filter { it.lowercase() !in NoArtist }
+/** Which of the artists on a song to open. */
+@Composable
+fun ArtistSheet(artists: List<String>, onDismiss: () -> Unit) {
+    val open = LocalOpen.current
+    FrostSheet(onDismiss) { close ->
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp)) { DialogTitle("Go to artist") }
+        artists.forEach { name ->
+            MenuItem(name, Icons.Rounded.Person) { close { open(Overlay.Detail(DetailSource.Artist(name))) } }
+        }
+    }
 }
 
 /**
