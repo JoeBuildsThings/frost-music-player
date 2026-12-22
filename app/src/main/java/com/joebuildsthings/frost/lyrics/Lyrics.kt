@@ -5,6 +5,9 @@ import androidx.compose.runtime.Immutable
 @Immutable
 data class LyricLine(val timeMs: Long, val text: String)
 
+/** Where lyrics came from: the song's own file or one beside it, or the online database. */
+enum class LyricsOrigin { FILE, ONLINE }
+
 /**
  * What Frost found for a song. [synced] holds timed lines when the source had them, [plain]
  * holds untimed lines otherwise. An instrumental has neither.
@@ -13,7 +16,8 @@ data class LyricLine(val timeMs: Long, val text: String)
 data class Lyrics(
     val synced: List<LyricLine>,
     val plain: List<String>,
-    val instrumental: Boolean
+    val instrumental: Boolean,
+    val origin: LyricsOrigin = LyricsOrigin.ONLINE
 ) {
     val isSynced: Boolean get() = synced.isNotEmpty()
     val isEmpty: Boolean get() = synced.isEmpty() && plain.isEmpty() && !instrumental

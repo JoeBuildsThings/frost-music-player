@@ -1,7 +1,9 @@
 package com.joebuildsthings.frost.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -59,5 +61,37 @@ class StoresTest {
         val tracks = listOf(Track(9L, "Title", "Artist", "Album", 3L, 4, 200_000L, "/music", 1234L))
         cache.save(tracks)
         assertEquals(tracks, cache.load())
+    }
+
+    @Test
+    fun libraryCacheKeepsAlbumDetails() {
+        val cache = LibraryCache(tmp.root.resolve("library.json"))
+        val tracks = listOf(
+            Track(9L, "Title", "Artist", "Album", 3L, 4, 200_000L, "/music", 1234L, "Album artist", "Pop", 2004, 2)
+        )
+        cache.save(tracks)
+        val back = cache.read()!!
+        assertEquals(tracks, back.tracks)
+        assertTrue(back.current)
+    }
+
+    @Test
+    fun oldLibraryCacheLoadsButAsksForAScan() {
+        val file = tmp.root.resolve("library.json")
+        file.writeText("""[{"id":9,"t":"Title","a":"Artist","al":"Album","ai":3,"n":4,"d":200000,"f":"/music"}]""")
+        val back = LibraryCache(file).read()!!
+        assertEquals(listOf(Track(9L, "Title", "Artist", "Album", 3L, 4, 200_000L, "/music")), back.tracks)
+        assertFalse(back.current)
+    }
+
+    @Test
+    fun readingNeverLosesASave() {
+        val file = tmp.root.resolve("session.json")
+        val reader = kotlin.concurrent.thread { repeat(400) { SessionStore(file).load() } }
+        repeat(200) { n ->
+            SessionStore(file).save(listOf(n.toLong()), 0, 0L)
+            assertEquals(listOf(n.toLong()), SessionStore(file).load()?.ids)
+        }
+        reader.join()
     }
 }

@@ -75,4 +75,46 @@ class LibraryBuilderTest {
         val names = LibraryBuilder.build(raw, emptySet(), 0, SortMode.TITLE).folders.map { it.name }
         assertEquals(listOf("Afrobeats", "Root"), names)
     }
+
+    private fun build(vararg raw: Track) = LibraryBuilder.build(raw.toList(), emptySet(), 0, SortMode.TITLE)
+
+    @Test
+    fun listsASongUnderEachOfItsArtists() {
+        val lib = build(track(1, "a", artist = "Sean Paul / Keyshia Cole"), track(2, "b", artist = "sean paul"), track(3, "c", artist = "Sean Paul"))
+        assertEquals(listOf("Keyshia Cole", "Sean Paul"), lib.artists.map { it.name })
+        assertEquals(listOf(1L, 2L, 3L), lib.artists[1].tracks.map { it.id })
+    }
+
+    @Test
+    fun albumArtistTagWins() {
+        val lib = build(
+            track(1, "a", artist = "X").copy(albumArtist = "Metro Boomin"),
+            track(2, "b", artist = "Y").copy(albumArtist = "Metro Boomin")
+        )
+        assertEquals("Metro Boomin", lib.albums.single().artist)
+    }
+
+    @Test
+    fun albumFallsBackToTheArtistsEverySongShares() {
+        val shared = build(track(1, "a", artist = "Sean Paul / Keyshia Cole"), track(2, "b", artist = "Sean Paul"))
+        assertEquals("Sean Paul", shared.albums.single().artist)
+        val single = build(track(1, "a", artist = "Alan Walker / Ava Max"))
+        assertEquals("Alan Walker / Ava Max", single.albums.single().artist)
+    }
+
+    @Test
+    fun albumsPlayDiscByDisc() {
+        val lib = build(
+            track(1, "a", trackNo = 1).copy(discNo = 2),
+            track(2, "b", trackNo = 2),
+            track(3, "c", trackNo = 1).copy(discNo = 1)
+        )
+        assertEquals(listOf(3L, 2L, 1L), lib.albums.single().tracks.map { it.id })
+    }
+
+    @Test
+    fun genresMergeSpellingsAndSkipBlanks() {
+        val lib = build(track(1, "a").copy(genre = "Hip hop"), track(2, "b").copy(genre = "Hip Hop"), track(3, "c").copy(genre = "Hip Hop"), track(4, "d"))
+        assertEquals(listOf("Hip Hop" to 3), lib.genres.map { it.name to it.tracks.size })
+    }
 }

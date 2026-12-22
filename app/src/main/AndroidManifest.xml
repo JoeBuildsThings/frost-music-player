@@ -57,6 +57,16 @@
             </intent-filter>
         </service>
 
+        <!-- Play on a headset or in the car after Frost was closed. Exported because the system sends
+             the button press. It only reacts to play, and only resumes the queue Frost saved. -->
+        <receiver
+            android:name=".playback.ResumeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
         <!-- Lists Frost as a media app in Android Auto. -->
         <meta-data
             android:name="com.google.android.gms.car.application"
