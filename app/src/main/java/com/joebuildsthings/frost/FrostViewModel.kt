@@ -51,6 +51,7 @@ import com.joebuildsthings.frost.playback.asPlayNext
 import com.joebuildsthings.frost.playback.navigationRepeat
 import com.joebuildsthings.frost.playback.toMediaItem
 import com.joebuildsthings.frost.playback.upNext
+import com.joebuildsthings.frost.ui.BrowseBy
 import com.joebuildsthings.frost.ui.strongPhone
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -149,6 +150,9 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
 
     var current by mutableStateOf<Track?>(null)
         private set
+    /** True until it is known whether the last queue comes back, so nobody is greeted as new by mistake. */
+    var restoring by mutableStateOf(true)
+        private set
     var isPlaying by mutableStateOf(false)
         private set
     var playWhenReady by mutableStateOf(false)
@@ -182,6 +186,8 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
     var theme by mutableStateOf(ThemeId.FROST)
         private set
     var songFilter by mutableStateOf(0)
+        private set
+    var browseBy by mutableStateOf(BrowseBy.ARTISTS)
         private set
     var onlineLyrics by mutableStateOf(true)
         private set
@@ -294,6 +300,7 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
                 maybeRestore()
             } catch (e: Exception) {
                 Log.e(TAG, "Player connection failed", e)
+                restoring = false
             }
         }, ContextCompat.getMainExecutor(app))
     }
@@ -333,6 +340,7 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         speed = player.playbackParameters.speed
         queueIndex = player.currentMediaItemIndex
         current = queue.getOrNull(player.currentMediaItemIndex)
+        if (current != null) restoring = false
         syncOrder(player)
     }
 
@@ -409,9 +417,12 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         restored = true
         if (c.mediaItemCount > 0) return
         viewModelScope.launch {
-            val s = withContext(Dispatchers.IO) { sessionStore.load() } ?: return@launch
-            val items = s.ids.mapNotNull { byId[it] }
-            if (items.isEmpty()) return@launch
+            val s = withContext(Dispatchers.IO) { sessionStore.load() }
+            val items = s?.ids.orEmpty().mapNotNull { byId[it] }
+            if (s == null || items.isEmpty()) {
+                restoring = false
+                return@launch
+            }
             val currentId = s.ids.getOrNull(s.index)
             val idx = items.indexOfFirst { it.id == currentId }.let { if (it < 0) 0 else it }
             c.setMediaItems(items.map { it.toMediaItem() }, idx, s.positionMs)
@@ -918,22 +929,6 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /**
-     * Shows lyrics that are already on the phone, for the line on the player. Never goes online:
-     * a song is only looked up once somebody opens its lyrics.
-     */
-    fun peekLyrics(track: Track?) {
-        if (track == null || track.id < 0L || track.id == lyricsFor) return
-        lyricsJob?.cancel()
-        lyricsFor = -1L
-        lyrics = LyricsState.Idle
-        lyricsJob = viewModelScope.launch {
-            val found = withContext(Dispatchers.IO) { lyricsRepo.local(track) } as? LyricsResult.Found ?: return@launch
-            lyricsFor = track.id
-            lyrics = found.toState()
-        }
-    }
-
     private fun LyricsResult.toState(): LyricsState = when (this) {
         is LyricsResult.Found -> LyricsState.Ready(lyrics)
         LyricsResult.Missing -> LyricsState.Missing
@@ -964,8 +959,15 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         onlineLyrics = p.getBoolean(PlaybackPrefs.ONLINE_LYRICS, true)
         skipSilence = p.getBoolean(PlaybackPrefs.SKIP_SILENCE, false)
         liveGlass = p.getBoolean(PlaybackPrefs.LIVE_GLASS, strongPhone(getApplication()))
+        browseBy = p.getString(PlaybackPrefs.BROWSE_BY, null)
+            ?.let { name -> BrowseBy.entries.firstOrNull { it.name == name } } ?: BrowseBy.ARTISTS
         gainMode = p.getInt(PlaybackPrefs.REPLAY_GAIN, GainMode.OFF)
         fadeMs = p.getInt(PlaybackPrefs.FADE_MS, 0)
+    }
+
+    fun updateBrowseBy(by: BrowseBy) {
+        browseBy = by
+        prefs().edit().putString(PlaybackPrefs.BROWSE_BY, by.name).apply()
     }
 
     fun updateLiveGlass(on: Boolean) {

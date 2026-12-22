@@ -75,6 +75,7 @@ import com.joebuildsthings.frost.ui.library.PermissionGate
 import com.joebuildsthings.frost.ui.library.Shell
 import com.joebuildsthings.frost.ui.library.Tab
 import com.joebuildsthings.frost.ui.library.TabBar
+import com.joebuildsthings.frost.ui.library.TabSaver
 import com.joebuildsthings.frost.ui.library.rememberTabStates
 import com.joebuildsthings.frost.ui.player.rememberLeaving
 import com.joebuildsthings.frost.ui.theme.ArtPalette
@@ -173,10 +174,10 @@ fun FrostApp(vm: FrostViewModel) {
 private fun Pages(vm: FrostViewModel) {
     val frost = LocalFrost.current
     val stack = rememberSaveable(saver = StackSaver) { mutableStateListOf() }
-    var tab by rememberSaveable { mutableStateOf(Tab.SONGS) }
+    var tab by rememberSaveable(stateSaver = TabSaver) { mutableStateOf(Tab.HOME) }
     var visits by remember { mutableIntStateOf(0) }
     var move by remember { mutableStateOf(Move.CUT) }
-    val states = rememberTabStates()
+    val states = rememberTabStates { vm.browseBy }
     val kept = rememberSaveableStateHolder()
     val scope = rememberCoroutineScope()
     val haze = rememberHazeState()
@@ -219,6 +220,9 @@ private fun Pages(vm: FrostViewModel) {
     val dock = rememberDockSize()
     var headerHeight by remember { mutableStateOf(0.dp) }
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    // On Home the shelf is the player for as long as it can be seen, so the small one waits its turn.
+    val shelfSeen by remember { derivedStateOf { tab == Tab.HOME && vm.tracks.isNotEmpty() && states.home.firstVisibleItemIndex == 0 } }
+    val miniShown = vm.current != null && !(page == null && shelfSeen)
     val dockShown = page != Overlay.Search || selection.active
     val bottomPad = if (dockShown) {
         dock.height(player = vm.current != null, tabs = page == null, picking = selection.active) + navBottom + 12.dp
@@ -244,18 +248,21 @@ private fun Pages(vm: FrostViewModel) {
                     ) {
                         AnimatedContent(page, sides, transitionSpec = { pageMove(move) }, label = "pages") { target ->
                             if (target == null) {
-                                Shell(vm, tab, states, headerHeight, bottomPad, { headerHeight = it }, open)
+                                Shell(vm, tab, states, headerHeight, bottomPad, { headerHeight = it }, { tab = it }, open)
                             } else {
                                 kept.SaveableStateProvider(keyOf(target)) {
                                     OverlayHost(target, vm, bottomPad, open, back)
                                 }
                             }
                         }
-                        if (dockShown) DockFade(bottomPad, Modifier.align(Alignment.BottomCenter))
+                        if (dockShown) {
+                            val bars = dock.height(player = miniShown, tabs = page == null, picking = selection.active)
+                            DockFade(bars + navBottom + 12.dp, Modifier.align(Alignment.BottomCenter))
+                        }
                     }
                     if (dockShown) {
                         Dock(
-                            vm, dock, haze, page != null, tab,
+                            vm, dock, haze, page != null, miniShown, tab,
                             onTab = { if (it == tab) scope.launch { states.toTop(it) } else tab = it },
                             onOpen = open,
                             modifier = sides.align(Alignment.BottomCenter)
@@ -338,6 +345,7 @@ private fun Dock(
     size: DockSize,
     haze: HazeState,
     onPage: Boolean,
+    mini: Boolean,
     tab: Tab,
     onTab: (Tab) -> Unit,
     onOpen: (Overlay) -> Unit,
@@ -365,14 +373,14 @@ private fun Dock(
     }
     if (size.sideBySide) {
         Row(modifier.navigationBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
-            if (vm.current != null) Box(Modifier.weight(1f)) { player() }
+            if (mini) Box(Modifier.weight(1f)) { player() }
             if (!onPage) Box(Modifier.weight(1f)) { tabs() }
         }
         return
     }
     Column(modifier.navigationBarsPadding().widthIn(max = 640.dp)) {
         AnimatedVisibility(
-            visible = vm.current != null,
+            visible = mini,
             enter = slideInVertically(tween(280)) { it } + fadeIn(tween(220)),
             exit = slideOutVertically(tween(220)) { it } + fadeOut(tween(160))
         ) { player() }

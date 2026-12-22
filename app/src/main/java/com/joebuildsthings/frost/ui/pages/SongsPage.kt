@@ -92,17 +92,7 @@ fun SongsPage(
     SelectableSongs(tracks)
 
     when {
-        vm.tracks.isEmpty() && vm.allFolders.isNotEmpty() -> PageNote(
-            "All your songs are hidden",
-            "Every folder with music is turned off. Turn one back on in settings.",
-            topPad, bottomPad, "Open settings", FrostIcons.Folder
-        ) { onOpen(Overlay.Settings) }
-
-        vm.tracks.isEmpty() -> PageNote(
-            "No songs yet",
-            "Frost plays music files stored on this phone. Copy some over, then scan again.",
-            topPad, bottomPad, "Scan again"
-        ) { vm.scan() }
+        vm.tracks.isEmpty() -> NoSongs(vm, topPad, bottomPad, onOpen)
 
         tracks.isEmpty() && vm.songFilter == 2 -> PageNote(
             "No favorites yet",
@@ -139,6 +129,24 @@ fun SongsPage(
     }
     if (sorting) SortSheet(vm) { sorting = false }
     menuTrack?.let { TrackMenu(it, vm, onDismiss = { menuTrack = null }) }
+}
+
+/** Nothing to play, and what to do about it. */
+@Composable
+internal fun NoSongs(vm: FrostViewModel, topPad: Dp, bottomPad: Dp, onOpen: (Overlay) -> Unit) {
+    if (vm.allFolders.isNotEmpty()) {
+        PageNote(
+            "All your songs are hidden",
+            "Every folder with music is turned off. Turn one back on in settings.",
+            topPad, bottomPad, "Open settings", FrostIcons.Folder
+        ) { onOpen(Overlay.Settings) }
+    } else {
+        PageNote(
+            "No songs yet",
+            "Frost plays music files stored on this phone. Copy some over, then scan again.",
+            topPad, bottomPad, "Scan again"
+        ) { vm.scan() }
+    }
 }
 
 /** Letters for the scroller, or null for the date order, which has none. Item 0 is the row of controls. */

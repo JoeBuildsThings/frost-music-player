@@ -26,6 +26,7 @@ No accounts, no ads, no tracking. Plays what is already on your phone.
 ## Listening
 
 * **Synced lyrics** from your own files first: an `.lrc` beside the song or the lyrics inside its tags. Songs without any are looked up on [LRCLIB](https://lrclib.net) and saved on your phone, so they work offline.
+* **Home picks up where you left off.** The last song waits with one play button and what comes next beside it, then what you played, love and added lately.
 * **A queue you can arrange.** Drag songs into order, swipe them out, undo, or save the lot as a playlist. Shuffle shows what really plays next.
 * **Even volume** with ReplayGain levelling, a gentle fade between songs and an option to skip long silences.
 * **Equalizer, bass boost, speed control and a sleep timer** that keeps running after you close the app.

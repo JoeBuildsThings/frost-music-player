@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.displayCutout
@@ -39,7 +38,7 @@ import com.joebuildsthings.frost.FrostViewModel
 import com.joebuildsthings.frost.ui.player.Cover
 import com.joebuildsthings.frost.ui.player.CoverPager
 import com.joebuildsthings.frost.ui.player.Leaving
-import com.joebuildsthings.frost.ui.player.LyricBar
+import com.joebuildsthings.frost.ui.player.NextBar
 import com.joebuildsthings.frost.ui.player.NowPlayingTitle
 import com.joebuildsthings.frost.ui.player.RunningNotes
 import com.joebuildsthings.frost.ui.player.SeekBar
@@ -225,5 +224,5 @@ private fun Controls(
         SeekBar(head, enabled = track != null, onSeek = { vm.seekTo(it) })
     }
     Transport(vm, playSize)
-    LyricBar(vm, lyricsOpen && track != null, onLyrics, { onPopup(Popup.Queue) })
+    NextBar(vm, lyricsOpen && track != null, onLyrics, { onPopup(Popup.Queue) })
 }

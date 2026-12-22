@@ -18,6 +18,11 @@ sealed interface DetailSource {
     data object Added : DetailSource
 }
 
+/** What the Browse tab lists. */
+enum class BrowseBy(val label: String) {
+    ARTISTS("Artists"), FOLDERS("Folders"), GENRES("Genres")
+}
+
 sealed interface Overlay {
     data class Detail(val source: DetailSource) : Overlay
     data object Search : Overlay

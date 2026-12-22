@@ -22,6 +22,9 @@ object PlaybackPrefs {
     /** How much a phone can draw is its own business, so this one stays out of backups. */
     const val LIVE_GLASS = "live_glass"
 
+    /** The last choice on the Browse tab. */
+    const val BROWSE_BY = "browse_by"
+
     /** One of [GainMode]. Off by default so untagged libraries play exactly as before. */
     const val REPLAY_GAIN = "replay_gain"
 

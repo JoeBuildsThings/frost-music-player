@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.joebuildsthings.frost.FrostViewModel
+import com.joebuildsthings.frost.data.ArtistItem
+import com.joebuildsthings.frost.ui.BrowseBy
 import com.joebuildsthings.frost.ui.DetailSource
 import com.joebuildsthings.frost.ui.EmptyNote
 import com.joebuildsthings.frost.ui.FrostIcons
@@ -27,32 +29,44 @@ import com.joebuildsthings.frost.ui.library.Collage
 import com.joebuildsthings.frost.ui.library.collageOf
 import com.joebuildsthings.frost.ui.library.sharedNamePlaces
 
-/** The two ways in that are not a tab of their own. */
+/** The ways in that are not a tab of their own. */
 @Composable
 fun BrowsePage(
     vm: FrostViewModel,
+    artists: List<ArtistItem>,
+    artistState: LazyListState,
     state: LazyListState,
     bottomPad: Dp,
     topPad: Dp,
-    byGenre: Boolean,
-    onByGenre: (Boolean) -> Unit,
+    onBrowse: (BrowseBy) -> Unit,
     onOpen: (Overlay) -> Unit
 ) {
     val folders = vm.folders
     val genres = vm.genres
     val places = remember(folders) { sharedNamePlaces(folders.map { it.path }) }
 
+    val by = vm.browseBy
+    val switch: @Composable () -> Unit = {
+        Segments(
+            BrowseBy.entries.map { it to it.label },
+            by,
+            onBrowse,
+            Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 8.dp)
+        )
+    }
+    if (by == BrowseBy.ARTISTS && artists.isNotEmpty()) {
+        ArtistsList(artists, artistState, bottomPad, topPad, onOpen, switch)
+        return
+    }
     LazyColumn(state = state, contentPadding = PaddingValues(top = topPad, bottom = bottomPad)) {
-        item(key = "switch") {
-            Segments(
-                listOf(false to "Folders", true to "Genres"),
-                byGenre,
-                onByGenre,
-                Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 8.dp)
-            )
-        }
+        item(key = "switch") { switch() }
         when {
-            byGenre && genres.isEmpty() -> note(
+            by == BrowseBy.ARTISTS -> note(
+                "No artists yet",
+                "Artists show up here once Frost finds songs on this phone.",
+                FrostIcons.Artist
+            )
+            by == BrowseBy.GENRES && genres.isEmpty() -> note(
                 "No genres to show",
                 if (vm.tracks.isEmpty()) {
                     "Genres show up here once Frost finds songs on this phone."
@@ -61,7 +75,7 @@ fun BrowsePage(
                 },
                 FrostIcons.Genre
             )
-            byGenre -> items(genres, key = { "g:" + it.name }) { genre ->
+            by == BrowseBy.GENRES -> items(genres, key = { "g:" + it.name }) { genre ->
                 ListRow(
                     title = genre.name,
                     subtitle = countOf(genre.tracks.size, "song"),

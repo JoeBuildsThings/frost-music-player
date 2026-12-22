@@ -1,35 +1,26 @@
 package com.joebuildsthings.frost.ui.player
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
@@ -46,30 +37,27 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.Player
 import com.joebuildsthings.frost.FrostViewModel
-import com.joebuildsthings.frost.LyricsState
 import com.joebuildsthings.frost.data.Track
-import com.joebuildsthings.frost.lyrics.Lrc
+import com.joebuildsthings.frost.ui.Art
 import com.joebuildsthings.frost.ui.FrostIcons
 import com.joebuildsthings.frost.ui.IconAction
 import com.joebuildsthings.frost.ui.PlayButton
 import com.joebuildsthings.frost.ui.animationsOff
 import com.joebuildsthings.frost.ui.formatDuration
-import com.joebuildsthings.frost.ui.pressScale
+import com.joebuildsthings.frost.ui.queue.say
 import com.joebuildsthings.frost.ui.settings.Choice
 import com.joebuildsthings.frost.ui.settings.ChoiceSheet
 import com.joebuildsthings.frost.ui.theme.Accent
@@ -196,81 +184,73 @@ private fun ModeAction(icon: ImageVector, description: String, on: Boolean, onCl
     }
 }
 
-/**
- * The line being sung, which opens the lyrics, and the queue beside it. Without timed lyrics on the
- * phone it just says Lyrics.
- */
+/** What plays next, which opens the queue, then lyrics and the choice of speaker. */
 @Composable
-internal fun LyricBar(
+internal fun NextBar(
     vm: FrostViewModel,
     lyricsOpen: Boolean,
     onLyrics: () -> Unit,
     onQueue: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    LaunchedEffect(vm.current?.id) { vm.peekLyrics(vm.current) }
-    val line = if (lyricsOpen) null else sungLine(vm)
-    val shape = RoundedCornerShape(20.dp)
-    val still = animationsOff()
+    val context = LocalContext.current
+    val next = vm.queue.getOrNull(vm.nextIndex)
+    val label = if (next != null) "Next" else "Queue"
+    val title = next?.title ?: if (vm.current == null) "Nothing in it yet" else "This is the last song"
     Row(
         modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+            .height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(
             Modifier
                 .weight(1f)
-                .glassPanel(shape)
-                .clickable(enabled = vm.current != null, role = Role.Button, onClick = onLyrics)
-                .semantics { contentDescription = if (lyricsOpen) "Hide lyrics" else "Show lyrics" }
+                .fillMaxHeight()
+                .glassPanel(BarShape)
+                .clickable(role = Role.Button, onClick = onQueue)
+                .clearAndSetSemantics {
+                    contentDescription = "Show queue. $label: $title"
+                    role = Role.Button
+                    onClick { onQueue(); true }
+                }
                 .heightIn(min = 56.dp)
-                .padding(horizontal = 16.dp),
+                .padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(FrostIcons.Lyrics, contentDescription = null, tint = if (lyricsOpen) Accent else Ink, modifier = Modifier.size(24.dp))
-            AnimatedContent(
-                line ?: if (lyricsOpen) "Hide lyrics" else "Lyrics",
+            // The size the lists ask for, so the cover is usually in memory already.
+            if (next != null) Art(next.albumId, 128, Modifier.size(40.dp), corner = 10.dp, name = next.title)
+            Column(
                 Modifier
                     .weight(1f)
-                    .padding(start = 12.dp)
-                    .clearAndSetSemantics { },
-                transitionSpec = {
-                    if (still) EnterTransition.None togetherWith ExitTransition.None else fadeIn(tween(200)) togetherWith fadeOut(tween(120))
-                },
-                label = "line"
-            ) { text ->
-                Text(text, color = Ink, style = FrostType.row, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    .padding(start = if (next != null) 12.dp else 8.dp)
+            ) {
+                Text(label, color = InkMuted, style = FrostType.time, maxLines = 1)
+                Text(title, color = Ink, style = FrostType.row, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        Box(
-            Modifier
-                .glassPanel(shape)
-                .clickable(role = Role.Button, onClick = onQueue)
-                .size(56.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(FrostIcons.Queue, contentDescription = "Show queue", tint = Ink, modifier = Modifier.size(24.dp))
+        BarButton(FrostIcons.Lyrics, if (lyricsOpen) "Hide lyrics" else "Show lyrics", vm.current != null, lyricsOpen, onLyrics)
+        BarButton(FrostIcons.Output, "Choose where to play", true, false) {
+            if (!openOutputPicker(context)) context.say("This phone has no list of speakers to show")
         }
     }
 }
 
-/** The timed line at this moment, or null when there is none to show. */
+private val BarShape = RoundedCornerShape(18.dp)
+
 @Composable
-private fun sungLine(vm: FrostViewModel): String? {
-    val lines = (vm.lyrics as? LyricsState.Ready)?.lyrics?.synced.orEmpty()
-    if (lines.isEmpty()) return null
-    var at by remember(lines) { mutableIntStateOf(Lrc.activeIndex(lines, vm.positionMs())) }
-    val owner = LocalLifecycleOwner.current
-    LaunchedEffect(lines, owner) {
-        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                at = Lrc.activeIndex(lines, vm.positionMs())
-                delay(if (vm.isPlaying) 200L else 800L)
-            }
-        }
+private fun BarButton(icon: ImageVector, description: String, enabled: Boolean, on: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxHeight()
+            .glassPanel(BarShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .width(48.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = description, tint = if (on) Accent else Ink, modifier = Modifier.size(24.dp))
     }
-    return lines.getOrNull(at)?.text?.takeIf { it.isNotBlank() }
 }
 
 /** A running sleep timer or an unusual speed, up where it is noticed. Nothing at all when both are off. */

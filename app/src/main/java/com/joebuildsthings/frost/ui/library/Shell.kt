@@ -25,9 +25,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +40,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.joebuildsthings.frost.FrostViewModel
+import com.joebuildsthings.frost.ui.BrowseBy
 import com.joebuildsthings.frost.ui.FrostIcons
 import com.joebuildsthings.frost.ui.FrostLoadingList
 import com.joebuildsthings.frost.ui.IconAction
@@ -48,8 +48,8 @@ import com.joebuildsthings.frost.ui.LocalSelection
 import com.joebuildsthings.frost.ui.Overlay
 import com.joebuildsthings.frost.ui.countOf
 import com.joebuildsthings.frost.ui.pages.AlbumsPage
-import com.joebuildsthings.frost.ui.pages.ArtistsPage
 import com.joebuildsthings.frost.ui.pages.BrowsePage
+import com.joebuildsthings.frost.ui.pages.HomePage
 import com.joebuildsthings.frost.ui.pages.PlaylistsPage
 import com.joebuildsthings.frost.ui.pages.SongsPage
 import com.joebuildsthings.frost.ui.pages.rememberShownSongs
@@ -58,15 +58,18 @@ import com.joebuildsthings.frost.ui.theme.Ink
 import com.joebuildsthings.frost.ui.theme.InkMuted
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.launch
 
 /** Where each tab is scrolled to. Lives above the pages, so nothing is lost while another page is open. */
 @Stable
 internal class TabStates(
+    val home: LazyListState,
     val songs: LazyListState,
     val albums: LazyGridState,
     val artists: LazyListState,
     val browse: LazyListState,
-    val playlists: LazyListState
+    val playlists: LazyListState,
+    private val browseBy: () -> BrowseBy
 ) {
     fun lifted(tab: Tab): Boolean = when (tab) {
         Tab.ALBUMS -> albums.canScrollBackward
@@ -85,11 +88,16 @@ internal class TabStates(
         }
     }
 
+    suspend fun restart() {
+        artists.scrollToItem(0)
+        browse.scrollToItem(0)
+    }
+
     private fun list(tab: Tab): LazyListState = when (tab) {
-        Tab.ARTISTS -> artists
-        Tab.BROWSE -> browse
+        Tab.HOME -> home
+        Tab.BROWSE -> if (browseBy() == BrowseBy.ARTISTS) artists else browse
         Tab.PLAYLISTS -> playlists
-        else -> songs
+        Tab.SONGS, Tab.ALBUMS -> songs
     }
 
     private companion object {
@@ -98,13 +106,14 @@ internal class TabStates(
 }
 
 @Composable
-internal fun rememberTabStates(): TabStates {
+internal fun rememberTabStates(browseBy: () -> BrowseBy): TabStates {
+    val home = rememberLazyListState()
     val songs = rememberLazyListState()
     val albums = rememberLazyGridState()
     val artists = rememberLazyListState()
     val browse = rememberLazyListState()
     val playlists = rememberLazyListState()
-    return remember { TabStates(songs, albums, artists, browse, playlists) }
+    return remember { TabStates(home, songs, albums, artists, browse, playlists, browseBy) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -116,11 +125,17 @@ internal fun Shell(
     topPad: Dp,
     bottomPad: Dp,
     onHeaderHeight: (Dp) -> Unit,
+    onTab: (Tab) -> Unit,
     onOpen: (Overlay) -> Unit
 ) {
     val haze = rememberHazeState()
     val density = LocalDensity.current
-    var byGenre by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val browse: (BrowseBy) -> Unit = { by ->
+        vm.updateBrowseBy(by)
+        // The other list may have been left far down, where its switch cannot be seen.
+        scope.launch { states.restart() }
+    }
     val songs = rememberShownSongs(vm)
     val albums = vm.albums.let { all -> remember(all) { filed(all) { it.name } } }
     val artists = vm.artists.let { all -> remember(all) { filed(all) { it.name } } }
@@ -151,16 +166,16 @@ internal fun Shell(
             ) {
                 Crossfade(tab, animationSpec = tween(180), label = "tabs") { t ->
                     when (t) {
+                        Tab.HOME -> HomePage(vm, states.home, bottomPad, topPad, onTab, browse, onOpen)
                         Tab.SONGS -> SongsPage(vm, songs, states.songs, bottomPad, topPad, onOpen)
                         Tab.ALBUMS -> AlbumsPage(vm, albums, states.albums, bottomPad, topPad, onOpen)
-                        Tab.ARTISTS -> ArtistsPage(vm, artists, states.artists, bottomPad, topPad, onOpen)
-                        Tab.BROWSE -> BrowsePage(vm, states.browse, bottomPad, topPad, byGenre, { byGenre = it }, onOpen)
+                        Tab.BROWSE -> BrowsePage(vm, artists, states.artists, states.browse, bottomPad, topPad, browse, onOpen)
                         Tab.PLAYLISTS -> PlaylistsPage(vm, states.playlists, bottomPad, topPad, onOpen)
                     }
                 }
             }
         }
-        val facts = if (vm.scanned) factsFor(vm, tab, songs.size, byGenre) else HeaderFacts(tab.label)
+        val facts = if (vm.scanned) factsFor(vm, tab, songs.size) else HeaderFacts(tab.label)
         GlassBar(haze, lifted, Modifier.onSizeChanged { onHeaderHeight(with(density) { it.height.toDp() }) }) {
             Header(facts, onOpen)
         }
@@ -173,7 +188,10 @@ private class HeaderFacts(val title: String, val count: String = "", val spoken:
 /** An empty page says so itself, a zero beside its title would only add noise. */
 private fun count(n: Int): String = if (n == 0) "" else "$n"
 
-private fun factsFor(vm: FrostViewModel, tab: Tab, shown: Int, byGenre: Boolean): HeaderFacts = when (tab) {
+private fun some(n: Int, one: String): String = if (n == 0) "" else countOf(n, one)
+
+private fun factsFor(vm: FrostViewModel, tab: Tab, shown: Int): HeaderFacts = when (tab) {
+    Tab.HOME -> HeaderFacts(tab.label)
     Tab.SONGS -> {
         val all = vm.tracks.size
         when (vm.songFilter) {
@@ -186,13 +204,12 @@ private fun factsFor(vm: FrostViewModel, tab: Tab, shown: Int, byGenre: Boolean)
         }
     }
     Tab.ALBUMS -> HeaderFacts(tab.label, count(vm.albums.size), countOf(vm.albums.size, "album"))
-    Tab.ARTISTS -> HeaderFacts(tab.label, count(vm.artists.size), countOf(vm.artists.size, "artist"))
     Tab.BROWSE -> HeaderFacts(
         tab.label,
-        when {
-            byGenre -> if (vm.genres.isEmpty()) "" else countOf(vm.genres.size, "genre")
-            vm.folders.isEmpty() -> ""
-            else -> countOf(vm.folders.size, "folder")
+        when (vm.browseBy) {
+            BrowseBy.ARTISTS -> some(vm.artists.size, "artist")
+            BrowseBy.FOLDERS -> some(vm.folders.size, "folder")
+            BrowseBy.GENRES -> some(vm.genres.size, "genre")
         }
     )
     Tab.PLAYLISTS -> HeaderFacts(tab.label, count(vm.playlists.size), countOf(vm.playlists.size, "playlist"))

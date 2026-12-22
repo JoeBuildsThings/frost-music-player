@@ -18,6 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,16 +39,19 @@ import com.joebuildsthings.frost.ui.theme.frostGlass
 import dev.chrisbanes.haze.HazeState
 
 internal enum class Tab(val label: String) {
-    SONGS("Songs"), ALBUMS("Albums"), ARTISTS("Artists"), BROWSE("Browse"), PLAYLISTS("Playlists")
+    HOME("Home"), SONGS("Songs"), ALBUMS("Albums"), BROWSE("Browse"), PLAYLISTS("Playlists")
 }
 
 private fun Tab.icon(on: Boolean): ImageVector = when (this) {
+    Tab.HOME -> if (on) FrostIcons.HomeFilled else FrostIcons.Home
     Tab.SONGS -> FrostIcons.MusicNote
     Tab.ALBUMS -> if (on) FrostIcons.AlbumFilled else FrostIcons.Album
-    Tab.ARTISTS -> if (on) FrostIcons.ArtistFilled else FrostIcons.Artist
     Tab.BROWSE -> if (on) FrostIcons.BrowseFilled else FrostIcons.Browse
     Tab.PLAYLISTS -> if (on) FrostIcons.PlaylistFilled else FrostIcons.Playlist
 }
+
+/** Kept by name: a page an update has moved then falls back to Home. */
+internal val TabSaver: Saver<Tab, String> = Saver({ it.name }, { name -> Tab.entries.firstOrNull { it.name == name } ?: Tab.HOME })
 
 /** Quiets the page behind the floating bars, so half a row in the gap between them does not shout. */
 @Composable
