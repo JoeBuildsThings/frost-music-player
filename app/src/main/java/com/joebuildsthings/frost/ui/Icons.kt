@@ -71,4 +71,17 @@ object FrostIcons {
             "M15 1H9v2h6V1zm-4 13h2V8h-2v6zm8.03-6.61l1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42C16.07 4.74 14.12 4 12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9 9-4.03 9-9c0-2.12-.74-4.07-1.97-5.61zM12 20c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"
         )
     }
+    val DragHandle: ImageVector by lazy { glyph("DragHandle", "M20 9H4v2h16V9zM4 15h16v-2H4v2z") }
+    val PlayNext: ImageVector by lazy {
+        glyph("PlayNext", "M19 9H2v2h17V9zM19 5H2v2h17V5zM2 15h13v-2H2v2zM17 13v6l5-3-5-3z")
+    }
+    val PlaylistAdd: ImageVector by lazy {
+        glyph("PlaylistAdd", "M14 10H2v2h12v-2zm0-4H2v2h12V6zm4 8v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zM2 16h8v-2H2v2z")
+    }
+    val PlaylistRemove: ImageVector by lazy {
+        glyph(
+            "PlaylistRemove",
+            "M14 10H3v2h11v-2zm0-4H3v2h11V6zM3 16h7v-2H3v2zm11.41 6L17 19.41 19.59 22 21 20.59 18.41 18 21 15.41 19.59 14 17 16.59 14.41 14 13 15.41 15.59 18 13 20.59 14.41 22z"
+        )
+    }
 }
