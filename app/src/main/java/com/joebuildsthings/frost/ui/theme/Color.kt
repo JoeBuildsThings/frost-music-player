@@ -50,7 +50,7 @@ val LightPalette = FrostPalette(
     flatBottom = Color(0x59FFFFFF),
     glassFlat = Color(0x99FFFFFF),
     edgeStrong = Color(0xFFFFFFFF),
-    edgeFade = Color(0x99FFFFFF),
+    edgeFade = Color(0x4D7C95B3),
     shadow = Color(0x331E3A66),
     surface = Color(0xF7FFFFFF)
 )

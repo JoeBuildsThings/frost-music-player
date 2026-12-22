@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import com.joebuildsthings.frost.FrostViewModel
 import com.joebuildsthings.frost.data.Track
+import com.joebuildsthings.frost.ui.theme.CoverColors
 import com.joebuildsthings.frost.ui.theme.OnAccent
 import com.joebuildsthings.frost.ui.theme.Accent
 import com.joebuildsthings.frost.ui.theme.AccentTint
@@ -80,7 +81,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.delay
 
 @Composable
-fun NowPlayingScreen(vm: FrostViewModel, coverColor: Color?, onBack: () -> Unit, onOpen: (Overlay) -> Unit) {
+fun NowPlayingScreen(vm: FrostViewModel, cover: CoverColors?, onBack: () -> Unit, onOpen: (Overlay) -> Unit) {
     val track = vm.current
     val context = LocalContext.current
     // What fills the middle of the screen: the album art, the lyrics or the queue.
@@ -122,7 +123,7 @@ fun NowPlayingScreen(vm: FrostViewModel, coverColor: Color?, onBack: () -> Unit,
             Modifier
                 .fillMaxSize()
                 .hazeSource(state = hazeState)
-                .frostBackground(coverColor)
+                .frostBackground(cover, reach = 1f)
         ) {
         }
 
