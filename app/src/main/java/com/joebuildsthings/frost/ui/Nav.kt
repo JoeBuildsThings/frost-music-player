@@ -1,5 +1,7 @@
 package com.joebuildsthings.frost.ui
 
+import androidx.compose.runtime.staticCompositionLocalOf
+
 sealed interface DetailSource {
     data class Album(val id: Long) : DetailSource
     data class Artist(val name: String) : DetailSource
@@ -19,3 +21,6 @@ sealed interface Overlay {
     data object Equalizer : Overlay
     data object NowPlaying : Overlay
 }
+
+/** Opens a page from anywhere, so a song menu can jump to an artist without passing callbacks down. */
+val LocalOpen = staticCompositionLocalOf<(Overlay) -> Unit> { {} }

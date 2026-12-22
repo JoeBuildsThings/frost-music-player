@@ -45,7 +45,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Person
@@ -56,7 +55,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -79,7 +77,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -91,7 +88,6 @@ import com.joebuildsthings.frost.ui.pages.ArtistsPage
 import com.joebuildsthings.frost.ui.pages.FoldersPage
 import com.joebuildsthings.frost.ui.pages.PlaylistsPage
 import com.joebuildsthings.frost.ui.pages.SongsPage
-import com.joebuildsthings.frost.ui.theme.OnAccent
 import com.joebuildsthings.frost.ui.theme.Accent
 import com.joebuildsthings.frost.ui.theme.AccentTint
 import com.joebuildsthings.frost.ui.theme.ArtPalette
@@ -198,13 +194,19 @@ fun FrostApp(vm: FrostViewModel) {
         }
     }
 
-    BackHandler(enabled = stack.isNotEmpty()) { pop() }
+    // Songs picked on one page make no sense on the next, so moving anywhere drops them.
+    val selection = remember { Selection() }
+    LaunchedEffect(tab, top) { selection.clear() }
 
-    val barsVisible = granted && top !is Overlay.NowPlaying && top !is Overlay.Search
+    BackHandler(enabled = stack.isNotEmpty()) { pop() }
+    BackHandler(enabled = selection.active) { selection.clear() }
+
+    val barsVisible = granted && (selection.active || (top !is Overlay.NowPlaying && top !is Overlay.Search))
     val headerShown = granted && top == null
     val bottomPad = if (barsVisible) barsHeight + 12.dp else navBottom + 16.dp
     val topPad = if (headerShown) headerHeight + 8.dp else 0.dp
 
+    CompositionLocalProvider(LocalSelection provides selection, LocalOpen provides push) {
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier
@@ -273,6 +275,10 @@ fun FrostApp(vm: FrostViewModel) {
                     .align(Alignment.BottomCenter)
                     .onSizeChanged { barsHeight = with(density) { it.height.toDp() } }
             ) {
+                if (selection.active) {
+                    SelectionBar(vm, selection)
+                    return@Column
+                }
                 AnimatedVisibility(
                     visible = vm.current != null,
                     enter = slideInVertically(tween(320)) { it } + fadeIn(tween(260)),
@@ -287,6 +293,7 @@ fun FrostApp(vm: FrostViewModel) {
                 }
             }
         }
+    }
     }
 }
 
@@ -501,65 +508,3 @@ private fun TabBar(selected: Int, hazeState: HazeState, onSelect: (Int) -> Unit)
     }
 }
 
-@Composable
-private fun MiniPlayer(vm: FrostViewModel, hazeState: HazeState, padNav: Boolean, onOpen: () -> Unit) {
-    val track = vm.current ?: return
-    val shape = RoundedCornerShape(24.dp)
-    Row(
-        (if (padNav) Modifier.navigationBarsPadding() else Modifier)
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-            .clip(shape)
-            .hazeEffect(state = hazeState, style = barHazeStyle())
-            .glassEdge(shape)
-            .clickable(onClick = onOpen)
-            .padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Art(track.albumId, 128, Modifier.size(46.dp), 14.dp)
-        Column(
-            Modifier
-                .weight(1f)
-                .padding(horizontal = 12.dp)
-        ) {
-            Text(
-                track.title,
-                color = Ink,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                track.artist,
-                color = InkMuted,
-                fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        IconButton(onClick = { vm.previous() }) {
-            Icon(FrostIcons.SkipPrevious, contentDescription = "Previous song", tint = Ink)
-        }
-        Box(
-            Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(Accent)
-                .clickable { vm.togglePlay() },
-            contentAlignment = Alignment.Center
-        ) {
-            Crossfade(targetState = vm.playWhenReady, animationSpec = tween(160), label = "miniplay") { playing ->
-                Icon(
-                    if (playing) FrostIcons.Pause else FrostIcons.Play,
-                    contentDescription = if (playing) "Pause" else "Play",
-                    tint = OnAccent,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-        }
-        IconButton(onClick = { vm.next() }) {
-            Icon(FrostIcons.SkipNext, contentDescription = "Next song", tint = Ink)
-        }
-    }
-}
