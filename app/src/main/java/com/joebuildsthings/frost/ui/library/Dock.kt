@@ -95,7 +95,7 @@ internal fun TabBar(selected: Tab, haze: HazeState, onSelect: (Tab) -> Unit) {
                             .weight(1f)
                             .fillMaxHeight()
                             // The press shape sits inside the bar, its corners following the bar's own.
-                            .padding(4.dp)
+                            .padding(horizontal = 2.dp, vertical = 4.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .selectable(selected = on, role = Role.Tab) { onSelect(tab) },
                         horizontalAlignment = Alignment.CenterHorizontally,
