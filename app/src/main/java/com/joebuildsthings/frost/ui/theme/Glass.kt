@@ -97,13 +97,3 @@ fun Modifier.glass(shape: Shape = RoundedCornerShape(24.dp)): Modifier {
         .background(sheenBrush())
         .glassEdge(shape)
 }
-
-@Composable
-fun Modifier.glassFlat(shape: Shape = RoundedCornerShape(20.dp)): Modifier {
-    val p = LocalPalette.current
-    return this
-        .clip(shape)
-        .background(Brush.verticalGradient(listOf(p.flatTop, p.flatBottom)))
-        .background(sheenBrush())
-        .glassEdge(shape)
-}

@@ -15,7 +15,7 @@ Frost plays music stored on your phone. It has no accounts, no ads, no analytics
 
 ## Third parties
 
-* **LRCLIB (lrclib.net).** When you open the lyrics view, Frost sends the title, artist, album and length of that one song to LRCLIB to find its lyrics. Your IP address is visible to LRCLIB, as with any web request. Nothing else is sent. Turn off **Settings > Lyrics > Online lyrics** to stop these requests; lyrics already saved keep working.
+* **LRCLIB (lrclib.net).** When you open the lyrics view, Frost first looks for lyrics in the song file and in an .lrc file beside it, on your phone only. If there are none, it sends the title, artist, album and length of that one song to LRCLIB to find its lyrics. Your IP address is visible to LRCLIB, as with any web request. Nothing else is sent. Turn off **Settings > Lyrics > Online lyrics** to stop these requests; lyrics already saved keep working.
 * **GitHub (api.github.com).** At most every 6 hours Frost asks GitHub Releases whether a newer version exists. The request carries no information about you or your library. Your IP address is visible to GitHub.
 * **Android Auto, Bluetooth devices, the lock screen and other media controllers you use** can see the song playing, and Android Auto can browse your library, so it can show it on a car screen. Other apps cannot browse your library.
 

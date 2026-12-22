@@ -240,7 +240,7 @@ fun SettingsScreen(vm: FrostViewModel, bottomPad: Dp, onBack: () -> Unit, onOpen
                 item(key = "online") {
                     SwitchRow(
                         "Online lyrics",
-                        "Looks songs up on lrclib.net. The song's title, artist, album and length are sent there.",
+                        "For songs without lyrics of their own. The title, artist, album and length are sent to lrclib.net.",
                         vm.onlineLyrics
                     ) { vm.updateOnlineLyrics(it) }
                 }

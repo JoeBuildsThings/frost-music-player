@@ -25,7 +25,8 @@ No accounts, no ads, no tracking. Plays what is already on your phone.
 
 ## Listening
 
-* **Synced lyrics** from [LRCLIB](https://lrclib.net), saved on your phone after the first lookup so they work offline.
+* **Synced lyrics** from your own files first: an `.lrc` beside the song or the lyrics inside its tags. Songs without any are looked up on [LRCLIB](https://lrclib.net) and saved on your phone, so they work offline.
+* **A queue you can arrange.** Drag songs into order, swipe them out, undo, or save the lot as a playlist. Shuffle shows what really plays next.
 * **Even volume** with ReplayGain levelling, a gentle fade between songs and an option to skip long silences.
 * **Equalizer, bass boost, speed control and a sleep timer** that keeps running after you close the app.
 
@@ -37,7 +38,8 @@ No accounts, no ads, no tracking. Plays what is already on your phone.
 
 ## Your library, your way
 
-* **Songs, albums, artists, folders and playlists,** with search, sorting and hidden folders.
+* **Songs, albums, artists, genres, folders and playlists,** with search, sorting and hidden folders.
+* **Pick several songs at once** to play, queue, favorite or add to a playlist.
 * **Fix wrong song titles** inside Frost. Your audio files are never changed.
 * **M3U playlists** save and load, so they move between Frost and other players.
 
@@ -54,7 +56,7 @@ Updates are offered inside the app. Every release is signed with the same key, s
 Frost makes only two kinds of network request:
 
 * **Update check:** at most every 6 hours, to GitHub Releases. It sends nothing about you.
-* **Lyrics:** when you open the lyrics view, the title, artist, album and length of that one song go to LRCLIB. Turn **Online lyrics** off in Settings to stop this.
+* **Lyrics:** when you open the lyrics view for a song with no lyrics of its own, the title, artist, album and length of that one song go to LRCLIB. Turn **Online lyrics** off in Settings to stop this.
 
 Everything else stays on your phone. Read the full **[privacy policy](PRIVACY.md)**.
 
