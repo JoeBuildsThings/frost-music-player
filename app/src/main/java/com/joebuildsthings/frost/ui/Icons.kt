@@ -65,15 +65,6 @@ object FrostIcons {
             "M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"
         )
     }
-    val More: ImageVector by lazy {
-        glyph("More", "M4 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0z M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0z M16 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0z")
-    }
-    val Speed: ImageVector by lazy {
-        glyph(
-            "Speed",
-            "M20.38 8.57l-1.23 1.85a8 8 0 0 1-.22 7.58H5.07A8 8 0 0 1 15.58 6.85l1.85-1.23A10 10 0 0 0 3.35 19a2 2 0 0 0 1.72 1h13.85a2 2 0 0 0 1.74-1 10 10 0 0 0-.27-10.44z M10.59 15.41a2 2 0 0 0 2.83 0l5.66-8.49-8.49 5.66a2 2 0 0 0 0 2.83z"
-        )
-    }
     val Timer: ImageVector by lazy {
         glyph(
             "Timer",

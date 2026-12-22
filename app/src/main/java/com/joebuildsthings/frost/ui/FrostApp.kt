@@ -248,7 +248,7 @@ fun FrostApp(vm: FrostViewModel) {
                             push
                         )
                     } else {
-                        OverlayHost(target, vm, bottomPad, push, pop)
+                        OverlayHost(target, vm, bottomPad, glowColors, push, pop)
                     }
                 }
             }
@@ -418,6 +418,7 @@ private fun OverlayHost(
     overlay: Overlay,
     vm: FrostViewModel,
     bottomPad: Dp,
+    glowColors: List<Color>?,
     onPush: (Overlay) -> Unit,
     onBack: () -> Unit
 ) {
@@ -428,7 +429,7 @@ private fun OverlayHost(
             is Overlay.Detail -> DetailScreen(overlay.source, vm, bottomPad, onBack)
             Overlay.Search -> SearchScreen(vm, bottomPad, onBack, onPush)
             Overlay.Settings -> SettingsScreen(vm, bottomPad, onBack)
-            Overlay.NowPlaying -> NowPlayingScreen(vm, onBack)
+            Overlay.NowPlaying -> NowPlayingScreen(vm, glowColors, onBack)
         }
     }
     }

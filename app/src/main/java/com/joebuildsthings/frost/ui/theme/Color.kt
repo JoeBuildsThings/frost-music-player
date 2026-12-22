@@ -230,3 +230,5 @@ val GlassShadow: Color
     @Composable @ReadOnlyComposable get() = LocalPalette.current.shadow
 val PanelSurface: Color
     @Composable @ReadOnlyComposable get() = LocalPalette.current.surface
+val PanelScrim: Color
+    @Composable @ReadOnlyComposable get() = LocalPalette.current.scrim

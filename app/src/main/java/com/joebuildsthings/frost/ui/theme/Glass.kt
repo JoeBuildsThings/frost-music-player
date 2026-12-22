@@ -37,6 +37,22 @@ fun barHazeStyle(): HazeStyle {
     }
 }
 
+@Composable
+fun panelHazeStyle(): HazeStyle {
+    val p = LocalPalette.current
+    val dark = p.dark
+    return remember(p) {
+        val base = hazeBase(p)
+        HazeStyle(
+            backgroundColor = base,
+            tints = listOf(HazeTint(base.copy(alpha = if (dark) 0.40f else 0.34f))),
+            blurRadius = 28.dp,
+            noiseFactor = 0.02f,
+            fallbackTint = HazeTint(base.copy(alpha = 0.88f))
+        )
+    }
+}
+
 /** Frost keeps its original haze; material themes blur toward their own surface. */
 private fun hazeBase(p: FrostPalette): Color = when {
     p.material != Material.NONE -> p.bgTop
