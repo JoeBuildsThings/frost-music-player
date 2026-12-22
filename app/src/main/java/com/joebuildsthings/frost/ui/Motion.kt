@@ -46,6 +46,9 @@ class EntranceClock {
 
 val LocalEntrance = staticCompositionLocalOf<EntranceClock?> { null }
 
+/** True for pages the open player hides, so nothing keeps moving where nobody can see it. */
+val LocalCovered = staticCompositionLocalOf { false }
+
 /** True when the system animator scale is 0, the accessibility "remove animations" setting. */
 @Composable
 fun animationsOff(): Boolean {
