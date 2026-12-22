@@ -1,151 +1,127 @@
 package com.joebuildsthings.frost.ui
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.joebuildsthings.frost.BuildConfig
 import com.joebuildsthings.frost.FrostViewModel
-import com.joebuildsthings.frost.appearance.ThemeId
 import com.joebuildsthings.frost.playback.GainMode
-import com.joebuildsthings.frost.ui.theme.Accent
-import com.joebuildsthings.frost.ui.theme.AccentTint
-import com.joebuildsthings.frost.ui.theme.Ink
+import com.joebuildsthings.frost.ui.settings.Choice
+import com.joebuildsthings.frost.ui.settings.ChoiceSheet
+import com.joebuildsthings.frost.ui.settings.EqPresets
+import com.joebuildsthings.frost.ui.settings.PageFrame
+import com.joebuildsthings.frost.ui.settings.PageTitle
+import com.joebuildsthings.frost.ui.settings.ReadingWidth
+import com.joebuildsthings.frost.ui.settings.SettingRow
+import com.joebuildsthings.frost.ui.settings.SwitchRow
+import com.joebuildsthings.frost.ui.settings.matchingPreset
+import com.joebuildsthings.frost.ui.theme.FrostType
 import com.joebuildsthings.frost.ui.theme.InkMuted
-import com.joebuildsthings.frost.ui.theme.OnAccent
-import com.joebuildsthings.frost.ui.theme.glass
-import com.joebuildsthings.frost.ui.theme.glassFlat
 
 private const val GITHUB_URL = "https://github.com/JoeBuildsThings"
 
-private fun openBatterySettings(context: Context) {
-    try {
-        context.startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-    } catch (e: Exception) {
-        context.startActivity(
-            Intent(
-                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.fromParts("package", context.packageName, null)
-            )
-        )
+private val BackupTypes = arrayOf("application/json", "text/plain", "application/octet-stream")
+private val PlaylistTypes = arrayOf(
+    "audio/x-mpegurl", "audio/mpegurl", "application/vnd.apple.mpegurl", "application/x-mpegurl",
+    "text/plain", "application/octet-stream"
+)
+
+private val GainChoices = listOf(
+    Choice(GainMode.OFF, "Off", "Songs play as they were made"),
+    Choice(GainMode.TRACK, "Track", "Every song sounds about as loud as the next"),
+    Choice(GainMode.ALBUM, "Album", "Loud and quiet songs on one album keep their difference")
+)
+private val FadeChoices = listOf(
+    Choice(0, "Off"), Choice(2000, "2 seconds"), Choice(4000, "4 seconds"), Choice(8000, "8 seconds")
+)
+private val ShortChoices = listOf(
+    Choice(0, "Show all songs"), Choice(30, "Shorter than 30 seconds"), Choice(60, "Shorter than 1 minute")
+)
+
+private enum class Sheet { GAIN, FADE, SHORT, SLEEP }
+
+private fun Context.toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
+/** Few phones lack an app for these, but the ones that do must not crash. */
+private fun Context.tryOpen(vararg intents: Intent) {
+    for (intent in intents) {
+        try {
+            startActivity(intent)
+            return
+        } catch (e: ActivityNotFoundException) {
+            continue
+        } catch (e: SecurityException) {
+            continue
+        }
     }
+    toast("No app on this phone can open that")
 }
 
-private fun freqLabel(hz: Int): String {
-    if (hz < 1000) return "$hz"
-    val k = hz / 1000f
-    return if (k == k.toInt().toFloat()) "${k.toInt()}k" else "${(k * 10).toInt() / 10f}k"
+private fun <I> Context.tryLaunch(launcher: ManagedActivityResultLauncher<I, *>, input: I) = try {
+    launcher.launch(input)
+} catch (e: ActivityNotFoundException) {
+    toast("This phone has no file picker")
 }
 
-@Composable
-private fun SettingsCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .glass(RoundedCornerShape(24.dp))
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(title, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        content()
-    }
-}
+private fun web(url: String) = Intent(Intent.ACTION_VIEW, Uri.parse(url))
 
-@Composable
-private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    // The whole row toggles, so the touch target is large and screen readers hear one switch.
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .toggleable(value = checked, onValueChange = onChange, role = Role.Switch),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            label,
-            color = Ink,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.weight(1f)
-        )
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = OnAccent,
-                checkedTrackColor = Accent,
-                uncheckedThumbColor = OnAccent,
-                uncheckedTrackColor = AccentTint
-            )
-        )
-    }
+private fun equalizerNow(vm: FrostViewModel): String {
+    if (!vm.eqOn) return if (vm.bass >= 10) "Off, with bass boost" else "Off"
+    val preset = matchingPreset(vm.eqLevels, vm.eqMax) ?: return "On"
+    return "On, " + EqPresets.first { it.first == preset }.second
 }
 
 @Composable
 fun SettingsScreen(vm: FrostViewModel, bottomPad: Dp, onBack: () -> Unit, onOpen: (Overlay) -> Unit) {
     val context = LocalContext.current
-    val uriHandler = LocalUriHandler.current
-    val version = remember {
-        try {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
-        } catch (e: Exception) {
-            ""
-        }
-    }
-    fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+    val list = rememberLazyListState()
+    val scrolled by remember { derivedStateOf { list.canScrollBackward } }
+    var sheet by rememberSaveable { mutableStateOf<Sheet?>(null) }
+    var foldersOpen by rememberSaveable { mutableStateOf(false) }
+
     val backupSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) vm.exportBackup(uri) { ok -> toast(if (ok) "Backup saved" else "Backup failed") }
+        if (uri != null) vm.exportBackup(uri) { ok -> context.toast(if (ok) "Backup saved" else "Could not save the backup") }
     }
     val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             vm.importBackup(uri) { result ->
-                toast(
+                context.toast(
                     when {
-                        result == null -> "Not a Frost backup"
-                        result.second == 0 -> "Restored"
-                        else -> "Restored. ${result.second} songs are not on this phone"
+                        result == null -> "That file is not a Frost backup"
+                        result.second == 0 -> "Backup restored"
+                        else -> "Backup restored. ${countOf(result.second, "song is", "songs are")} not on this phone"
                     }
                 )
             }
@@ -154,240 +130,174 @@ fun SettingsScreen(vm: FrostViewModel, bottomPad: Dp, onBack: () -> Unit, onOpen
     val playlistPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             vm.importPlaylist(uri) { found ->
-                toast(
+                context.toast(
                     when (found) {
                         null -> "Could not read that playlist"
                         0 -> "None of those songs are on this phone"
-                        1 -> "Playlist imported with 1 song"
-                        else -> "Playlist imported with $found songs"
+                        else -> "Playlist imported with ${countOf(found, "song")}"
                     }
                 )
             }
         }
     }
-    val sliderColors = SliderDefaults.colors(
-        thumbColor = Accent,
-        activeTrackColor = Accent,
-        inactiveTrackColor = AccentTint
-    )
 
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 20.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconCircle(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack)
-            Spacer(Modifier.width(14.dp))
-            Text("Settings", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        }
-        LazyColumn(
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = bottomPad),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            item(key = "appearance") {
-                SettingsCard("Appearance") {
-                    Row(
-                        Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        ThemeId.entries.forEach { id ->
-                            ThemeSwatch(id, id == vm.theme) { vm.updateTheme(id) }
+    PageFrame(scrolled = scrolled, width = ReadingWidth, onBack = onBack, bar = { PageTitle("Settings") }) { topPad ->
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val side = ((maxWidth - ReadingWidth) / 2).coerceAtLeast(0.dp)
+            LazyColumn(
+                state = list,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = side, end = side, top = topPad, bottom = bottomPad)
+            ) {
+                item(key = "appearance") { SectionTitle("Appearance") }
+                item(key = "themes") { ThemePicker(vm.theme) { vm.updateTheme(it) } }
+
+                item(key = "sound") { SectionTitle("Sound") }
+                if (vm.eqFreqs.isNotEmpty() && vm.eqMax > vm.eqMin) {
+                    item(key = "eq") {
+                        SettingRow("Equalizer", equalizerNow(vm), Icons.AutoMirrored.Rounded.KeyboardArrowRight) {
+                            onOpen(Overlay.Equalizer)
                         }
                     }
                 }
-            }
-            item(key = "playback") {
-                SettingsCard("Playback") {
-                    SwitchRow("Keep playing during games (still pauses for calls)", vm.keepPlaying) { vm.updateKeepPlaying(it) }
-                    SwitchRow("Skip silence", vm.skipSilence) { vm.updateSkipSilence(it) }
-                    Text("Volume leveling", color = InkMuted, fontSize = 13.sp)
-                    Row(
-                        Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Chip("Off", vm.gainMode == GainMode.OFF) { vm.updateGainMode(GainMode.OFF) }
-                        Chip("Track", vm.gainMode == GainMode.TRACK) { vm.updateGainMode(GainMode.TRACK) }
-                        Chip("Album", vm.gainMode == GainMode.ALBUM) { vm.updateGainMode(GainMode.ALBUM) }
-                    }
-                    Text("Fade between songs", color = InkMuted, fontSize = 13.sp)
-                    Row(
-                        Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(0 to "Off", 2000 to "2 s", 4000 to "4 s", 8000 to "8 s").forEach { (ms, label) ->
-                            Chip(label, vm.fadeMs == ms) { vm.updateFade(ms) }
-                        }
-                    }
-                    GhostButton("Battery settings", { openBatterySettings(context) }, Modifier.fillMaxWidth())
+                item(key = "gain") {
+                    SettingRow("Volume leveling", GainChoices.now(vm.gainMode)) { sheet = Sheet.GAIN }
                 }
-            }
-            if (vm.eqFreqs.isNotEmpty() && vm.eqMax > vm.eqMin) {
-                item(key = "eq") {
-                    SettingsCard("Equalizer") {
-                        SwitchRow("Enabled", vm.eqOn) { vm.updateEqOn(it) }
-                        Row(
-                            Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Chip("Flat", false) { vm.applyEqPreset(0) }
-                            Chip("Bass", false) { vm.applyEqPreset(1) }
-                            Chip("Vocal", false) { vm.applyEqPreset(2) }
-                            Chip("Treble", false) { vm.applyEqPreset(3) }
-                        }
-                        vm.eqFreqs.forEachIndexed { i, hz ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    freqLabel(hz),
-                                    color = InkMuted,
-                                    fontSize = 12.sp,
-                                    textAlign = TextAlign.End,
-                                    modifier = Modifier.width(40.dp)
-                                )
-                                Slider(
-                                    value = (vm.eqLevels.getOrNull(i) ?: 0).toFloat(),
-                                    onValueChange = { vm.updateEqBand(i, it.toInt()) },
-                                    valueRange = vm.eqMin.toFloat()..vm.eqMax.toFloat(),
-                                    colors = sliderColors,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                item(key = "fade") {
+                    SettingRow("Fade between songs", FadeChoices.now(vm.fadeMs)) { sheet = Sheet.FADE }
+                }
+                item(key = "silence") {
+                    SwitchRow("Skip silence", "Cuts long quiet parts inside songs", vm.skipSilence) { vm.updateSkipSilence(it) }
+                }
+                item(key = "games") {
+                    SwitchRow(
+                        "Keep playing during games",
+                        "Other apps cannot pause it, but calls do",
+                        vm.keepPlaying
+                    ) { vm.updateKeepPlaying(it) }
+                }
+                item(key = "sleep") {
+                    SettingRow("Sleep timer", SleepChoices.firstOrNull { it.first == vm.sleepMinutes }?.second ?: "On") {
+                        sheet = Sheet.SLEEP
+                    }
+                }
+                item(key = "battery") {
+                    SettingRow("Battery settings", "For when music stops with the screen off") {
+                        context.tryOpen(
+                            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                        )
+                    }
+                }
+
+                item(key = "library") { SectionTitle("Library") }
+                item(key = "short") {
+                    SettingRow("Hide short songs", ShortChoices.now(vm.minSeconds)) { sheet = Sheet.SHORT }
+                }
+                if (vm.allFolders.isNotEmpty()) {
+                    val hidden = vm.allFolders.count { it.path in vm.excluded }
+                    item(key = "folders") {
+                        SettingRow(
+                            "Hidden folders",
+                            if (hidden == 0) "None" else countOf(hidden, "folder"),
+                            if (foldersOpen) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                            modifier = Modifier.semantics { stateDescription = if (foldersOpen) "Expanded" else "Collapsed" }
+                        ) { foldersOpen = !foldersOpen }
+                    }
+                    if (foldersOpen) {
+                        item(key = "folders_about") {
                             Text(
-                                "Bass",
+                                "Switch a folder off to keep its songs out of your library. No files are deleted.",
                                 color = InkMuted,
-                                fontSize = 12.sp,
-                                textAlign = TextAlign.End,
-                                modifier = Modifier.width(40.dp)
+                                style = FrostType.detail,
+                                modifier = Modifier.padding(start = 36.dp, end = 20.dp, top = 4.dp, bottom = 4.dp)
                             )
-                            Slider(
-                                value = vm.bass.toFloat(),
-                                onValueChange = { vm.updateBass(it.toInt()) },
-                                valueRange = 0f..1000f,
-                                colors = sliderColors,
-                                modifier = Modifier.weight(1f)
-                            )
+                        }
+                        val twins = vm.allFolders.groupBy { it.name }.filterValues { it.size > 1 }.keys
+                        items(vm.allFolders, key = { "f_" + it.path }) { folder ->
+                            val shown = folder.path !in vm.excluded
+                            val songs = countOf(folder.tracks.size, "song")
+                            SwitchRow(
+                                label = folder.name,
+                                detail = if (folder.name in twins) "$songs in ${folder.path}" else songs,
+                                checked = shown,
+                                onState = "Shown in library",
+                                offState = "Hidden",
+                                startPad = 36.dp
+                            ) { vm.setFolderHidden(folder.path, !it) }
                         }
                     }
                 }
-            }
-            item(key = "library") {
-                SettingsCard("Library") {
-                    Text("Hide songs shorter than", color = InkMuted, fontSize = 13.sp)
-                    Row(
-                        Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Chip("Show all", vm.minSeconds == 0) { vm.updateMinSeconds(0) }
-                        Chip("30 seconds", vm.minSeconds == 30) { vm.updateMinSeconds(30) }
-                        Chip("60 seconds", vm.minSeconds == 60) { vm.updateMinSeconds(60) }
-                    }
-                    GhostButton(
-                        if (vm.refreshing) "Scanning" else "Scan again",
-                        { vm.scan() },
-                        Modifier.fillMaxWidth()
-                    )
+                item(key = "scan") {
+                    SettingRow(
+                        "Scan again",
+                        if (vm.refreshing) "Looking for music" else "${countOf(vm.tracks.size, "song")} in your library",
+                        enabled = !vm.refreshing
+                    ) { vm.scan() }
                 }
-            }
-            item(key = "lyrics") {
-                SettingsCard("Lyrics") {
-                    SwitchRow("Online lyrics", vm.onlineLyrics) { vm.updateOnlineLyrics(it) }
-                    GhostButton("Clear saved lyrics", {
+
+                item(key = "lyrics") { SectionTitle("Lyrics") }
+                item(key = "online") {
+                    SwitchRow(
+                        "Online lyrics",
+                        "Looks songs up on lrclib.net. The song's title, artist, album and length are sent there.",
+                        vm.onlineLyrics
+                    ) { vm.updateOnlineLyrics(it) }
+                }
+                item(key = "clear") {
+                    SettingRow("Clear saved lyrics", "Removes lyrics Frost has kept on this phone") {
                         vm.clearLyricsCache()
-                        toast("Saved lyrics cleared")
-                    }, Modifier.fillMaxWidth())
-                }
-            }
-            item(key = "backup") {
-                SettingsCard("Backup") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        GhostButton("Back up", { backupSaver.launch("Frost backup.json") }, Modifier.weight(1f))
-                        GhostButton("Restore", { backupPicker.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, Modifier.weight(1f))
-                    }
-                    GhostButton(
-                        "Import playlist",
-                        { playlistPicker.launch(arrayOf("audio/x-mpegurl", "audio/mpegurl", "application/vnd.apple.mpegurl", "application/x-mpegurl", "text/plain", "application/octet-stream")) },
-                        Modifier.fillMaxWidth()
-                    )
-                }
-            }
-            item(key = "sleep") {
-                SettingsCard("Sleep timer") {
-                    SleepChips(vm)
-                }
-            }
-            item(key = "folders_head") {
-                SectionTitle("HIDDEN FOLDERS")
-            }
-            items(vm.allFolders, key = { "f_" + it.path }) { folder ->
-                val hidden = folder.path in vm.excluded
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .glassFlat()
-                        .padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconBlock(FrostIcons.Folder, Modifier.size(40.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            folder.name,
-                            color = Ink,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text("${folder.tracks.size} songs", color = InkMuted, fontSize = 12.sp)
-                    }
-                    Switch(
-                        checked = hidden,
-                        onCheckedChange = { vm.setFolderHidden(folder.path, it) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = OnAccent,
-                            checkedTrackColor = Accent,
-                            uncheckedThumbColor = OnAccent,
-                            uncheckedTrackColor = AccentTint
-                        )
-                    )
-                }
-            }
-            if (BuildConfig.SUPPORT_URL.isNotBlank()) {
-                item(key = "support") {
-                    SettingsCard("Support Frost") {
-                        GhostButton("Buy me a coffee", { uriHandler.openUri(BuildConfig.SUPPORT_URL) }, Modifier.fillMaxWidth())
+                        context.toast("Saved lyrics cleared")
                     }
                 }
-            }
-            item(key = "github") {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .glass(RoundedCornerShape(24.dp))
-                        .clickable { uriHandler.openUri(GITHUB_URL) }
-                        .padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(FrostIcons.GitHub, contentDescription = "GitHub", tint = Ink, modifier = Modifier.size(28.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Column {
-                        Text("JoeBuildsThings", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text("github.com/JoeBuildsThings", color = InkMuted, fontSize = 13.sp)
+
+                item(key = "backup") { SectionTitle("Backup") }
+                item(key = "save") {
+                    SettingRow("Back up", "Saves playlists, favorites, play counts and settings") {
+                        context.tryLaunch(backupSaver, "Frost backup.json")
                     }
                 }
-            }
-            item(key = "version") {
-                Text(
-                    "Frost Music Player $version",
-                    color = InkMuted,
-                    fontSize = 12.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                item(key = "restore") {
+                    SettingRow("Restore", "Adds a backup and brings back its settings") {
+                        context.tryLaunch(backupPicker, BackupTypes)
+                    }
+                }
+                item(key = "import") {
+                    SettingRow("Import playlist", "Opens an M3U file from another player") {
+                        context.tryLaunch(playlistPicker, PlaylistTypes)
+                    }
+                }
+
+                item(key = "about") { SectionTitle("About") }
+                if (BuildConfig.SUPPORT_URL.isNotBlank()) {
+                    item(key = "support") {
+                        SettingRow("Buy me a coffee", "Support Frost") { context.tryOpen(web(BuildConfig.SUPPORT_URL)) }
+                    }
+                }
+                item(key = "github") {
+                    SettingRow("GitHub", "github.com/JoeBuildsThings", FrostIcons.GitHub) { context.tryOpen(web(GITHUB_URL)) }
+                }
+                item(key = "version") { SettingRow("Version", BuildConfig.VERSION_NAME) }
             }
         }
+    }
+
+    when (sheet) {
+        Sheet.GAIN -> ChoiceSheet(
+            "Volume leveling", "Uses loudness tags saved in your files. Songs without them play as they are.",
+            GainChoices, vm.gainMode, { sheet = null }
+        ) { vm.updateGainMode(it) }
+        Sheet.FADE -> ChoiceSheet(
+            "Fade between songs", "The end of a song fades out and the next one fades in.",
+            FadeChoices, vm.fadeMs, { sheet = null }
+        ) { vm.updateFade(it) }
+        Sheet.SHORT -> ChoiceSheet(
+            "Hide short songs", "Keeps voice notes and ringtones out of your library.",
+            ShortChoices, vm.minSeconds, { sheet = null }
+        ) { vm.updateMinSeconds(it) }
+        Sheet.SLEEP -> SleepSheet(vm) { sheet = null }
+        null -> Unit
     }
 }
+
+private fun <T> List<Choice<T>>.now(value: T): String = firstOrNull { it.value == value }?.label.orEmpty()
