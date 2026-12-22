@@ -21,13 +21,24 @@ sealed interface LyricsResult {
 }
 
 /**
- * Finds lyrics for a song. Order: the on device cache, then LRCLIB (lrclib.net), a free and
- * open lyrics database with timed lyrics. Only the title, artist, album and length of the song
- * playing are sent, and only when online lyrics are switched on.
+ * Finds lyrics for a song. Order: earlier online finds, then lyrics that came with the music,
+ * then LRCLIB (lrclib.net), a free and open lyrics database with timed lyrics. Only the title,
+ * artist, album and length of the song playing are sent, and only when online lyrics are
+ * switched on.
  */
-class LyricsRepository(private val dir: File) {
+class LyricsRepository(private val dir: File, private val fromFile: (Track) -> Lyrics?) {
 
-    constructor(context: Context) : this(File(context.filesDir, "lyrics"))
+    constructor(context: Context) : this(File(context.filesDir, "lyrics"), FileLyrics(context)::find)
+
+    /**
+     * Blocking, never touches the network. Null means only an online lookup can tell. A lookup
+     * that found nothing still lets the file answer, and is not repeated for a few days.
+     */
+    fun local(track: Track, useCache: Boolean = true): LyricsResult? {
+        val cached = if (useCache) cached(track) else null
+        if (cached is LyricsResult.Found) return cached
+        return fromFile(track)?.let { LyricsResult.Found(it) } ?: cached
+    }
 
     /** Blocking. Returns null when nothing usable is cached. */
     fun cached(track: Track): LyricsResult? {
@@ -166,7 +177,7 @@ class LyricsRepository(private val dir: File) {
             conn.setRequestProperty("User-Agent", USER_AGENT)
             return when (conn.responseCode) {
                 HttpURLConnection.HTTP_OK -> conn.inputStream.use { stream ->
-                    val bytes = stream.readNBytesCompat(MAX_BODY_BYTES)
+                    val bytes = stream.readUpTo(MAX_BODY_BYTES)
                     String(bytes, Charsets.UTF_8)
                 }
                 HttpURLConnection.HTTP_NOT_FOUND -> null
@@ -195,7 +206,7 @@ class LyricsRepository(private val dir: File) {
 /** org.json turns JSON null into the string "null" through optString. */
 private fun String?.isNullOrBlankJson(): Boolean = this == null || isBlank() || this == "null"
 
-private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
+internal fun java.io.InputStream.readUpTo(max: Int): ByteArray {
     val out = java.io.ByteArrayOutputStream()
     val buf = ByteArray(8 * 1024)
     var total = 0

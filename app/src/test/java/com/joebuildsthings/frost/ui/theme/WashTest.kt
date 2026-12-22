@@ -28,14 +28,26 @@ class WashTest {
         }
     }
 
+    /** Between two patches the frost blends their colours, so the blends have to read too. */
     @Test
-    fun coverColourIsTheCommonVividHueNotMud() {
+    fun textReadsBetweenTwoPatches() {
+        listOf(LightPalette, DarkPalette).forEach { p ->
+            for (a in 0 until 360 step 15) for (b in 0 until 360 step 15) {
+                val one = washOf(Color.hsl(a.toFloat(), 1f, 0.5f), p)
+                val two = washOf(Color.hsl(b.toFloat(), 1f, 0.5f), p)
+                val mixed = Color((one.red + two.red) / 2, (one.green + two.green) / 2, (one.blue + two.blue) / 2)
+                assertTrue("dark=${p.dark} $a $b", listOf(p.ink, p.inkMuted, p.accent).all { ratio(it, mixed) >= 4.5 })
+            }
+        }
+    }
+
+    @Test
+    fun patchKeepsTheVividColourNotMud() {
+        val side = FROST_CELLS * 2
         val green = 0xFF1E8A3C.toInt()
-        val skin = 0xFF8A5030.toInt()
         val black = 0xFF101010.toInt()
-        val pixels = IntArray(100) { if (it < 50) green else if (it < 70) skin else black }
-        val c = Color(ArtPalette.dominant(pixels))
-        assertTrue(c.green > c.red * 2)
-        assertEquals(0xFF101010.toInt(), ArtPalette.dominant(IntArray(50) { black }))
+        val cells = ArtPalette.cellsOf(IntArray(side * side) { if (it % 2 == 0) green else black }, side)
+        assertEquals(FROST_CELLS * FROST_CELLS, cells.size)
+        assertTrue(cells.all { it.green > it.red * 2 && it.green > it.blue * 1.5f })
     }
 }
