@@ -14,9 +14,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -121,14 +118,14 @@ fun DetailScreen(source: DetailSource, vm: FrostViewModel, bottomPad: Dp, onBack
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconAction(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack)
+                IconAction(FrostIcons.Back, "Back", onBack)
                 Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                     if (titleGone || tracks.isEmpty()) {
                         Text(detail.title, color = Ink, style = FrostType.section, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 if (playlist != null && !LocalSelection.current.active) {
-                    IconAction(Icons.Rounded.MoreVert, "More options for ${playlist.name}", { menuPlaylist = playlist })
+                    IconAction(FrostIcons.More, "More options for ${playlist.name}", { menuPlaylist = playlist })
                 }
             }
         }

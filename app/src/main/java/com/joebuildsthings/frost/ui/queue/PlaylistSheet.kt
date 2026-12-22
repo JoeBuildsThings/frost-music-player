@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,7 +58,7 @@ internal fun PlaylistSheet(vm: FrostViewModel, ids: List<Long>, onDismiss: () ->
                 ListRow("New playlist", "", onClick = {
                     chosen = true
                     close { naming = true }
-                }) { IconBlock(Icons.Rounded.Add) }
+                }) { IconBlock(FrostIcons.Add) }
             }
             items(vm.playlists, key = { it.id }) { playlist ->
                 ListRow(playlist.name, countOf(playlist.trackIds.size, "song"), onClick = {
@@ -70,7 +68,7 @@ internal fun PlaylistSheet(vm: FrostViewModel, ids: List<Long>, onDismiss: () ->
                         vm.addToPlaylist(playlist.id, ids)
                         onDone()
                     }
-                }) { IconBlock(FrostIcons.QueueMusic) }
+                }) { IconBlock(FrostIcons.Playlist) }
             }
         }
     }

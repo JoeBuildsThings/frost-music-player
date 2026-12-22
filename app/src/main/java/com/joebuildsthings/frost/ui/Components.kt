@@ -37,10 +37,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -412,7 +408,7 @@ private fun PickedMark(modifier: Modifier) {
             .background(Accent),
         contentAlignment = Alignment.Center
     ) {
-        Icon(Icons.Rounded.Check, contentDescription = null, tint = OnAccent, modifier = Modifier.size(26.dp))
+        Icon(FrostIcons.Check, contentDescription = null, tint = OnAccent, modifier = Modifier.size(26.dp))
     }
 }
 
@@ -451,12 +447,12 @@ private fun SongLine(
         leading()
         RowText(track.title, detail, if (active) Accent else Ink, Modifier.weight(1f))
         if (favorite) {
-            Icon(Icons.Rounded.Favorite, contentDescription = "Favorite", tint = Heart, modifier = Modifier.size(16.dp))
+            Icon(FrostIcons.Favorite, contentDescription = "Favorite", tint = Heart, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(10.dp))
         }
         Text(formatDuration(track.durationMs), color = InkMuted, style = FrostType.time)
         if (selected == null) {
-            IconAction(Icons.Rounded.MoreVert, "More options for ${track.title}", onMore, tint = InkMuted)
+            IconAction(FrostIcons.More, "More options for ${track.title}", onMore, tint = InkMuted)
         } else {
             Spacer(Modifier.width(16.dp))
         }
@@ -482,7 +478,7 @@ fun ListRow(
     ) {
         leading()
         RowText(title, subtitle, Ink, Modifier.weight(1f))
-        if (onMore != null) IconAction(Icons.Rounded.MoreVert, "More options for $title", onMore, tint = InkMuted)
+        if (onMore != null) IconAction(FrostIcons.More, "More options for $title", onMore, tint = InkMuted)
     }
 }
 

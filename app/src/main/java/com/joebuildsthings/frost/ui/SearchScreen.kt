@@ -14,8 +14,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -181,12 +179,12 @@ fun SearchScreen(vm: FrostViewModel, bottomPad: Dp, onBack: () -> Unit, onOpen: 
             }
             group("Playlists", results.playlists, opened, { opened = it }, { it.id }) {
                 HitRow(it.name, countOf(it.trackIds.size, "song"), words, free, { onOpen(Overlay.Detail(DetailSource.Playlist(it.id))) }) {
-                    IconBlock(FrostIcons.QueueMusic)
+                    IconBlock(FrostIcons.Playlist)
                 }
             }
             group("Genres", results.genres, opened, { opened = it }, { it.name }) {
                 HitRow(it.name, countOf(it.tracks.size, "song"), words, free, { onOpen(Overlay.Detail(DetailSource.Genre(it.name))) }) {
-                    IconBlock(FrostIcons.MusicNote)
+                    IconBlock(FrostIcons.Genre)
                 }
             }
             if (results.songs.isNotEmpty()) {
@@ -275,7 +273,7 @@ private fun NothingFound(
         },
         actionLabel = if (hidden > 0) "Open settings" else "Clear search",
         modifier = modifier.verticalScroll(rememberScrollState()).padding(top = 40.dp, bottom = 24.dp),
-        icon = Icons.Rounded.Search,
+        icon = FrostIcons.Search,
         onAction = if (hidden > 0) onSettings else onClear
     )
 }

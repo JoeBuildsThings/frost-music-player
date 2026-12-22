@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,14 +41,13 @@ internal enum class Tab(val label: String) {
     SONGS("Songs"), ALBUMS("Albums"), ARTISTS("Artists"), BROWSE("Browse"), PLAYLISTS("Playlists")
 }
 
-private val Tab.icon: ImageVector
-    get() = when (this) {
-        Tab.SONGS -> FrostIcons.MusicNote
-        Tab.ALBUMS -> FrostIcons.Album
-        Tab.ARTISTS -> Icons.Rounded.Person
-        Tab.BROWSE -> FrostIcons.Browse
-        Tab.PLAYLISTS -> FrostIcons.QueueMusic
-    }
+private fun Tab.icon(on: Boolean): ImageVector = when (this) {
+    Tab.SONGS -> FrostIcons.MusicNote
+    Tab.ALBUMS -> if (on) FrostIcons.AlbumFilled else FrostIcons.Album
+    Tab.ARTISTS -> if (on) FrostIcons.ArtistFilled else FrostIcons.Artist
+    Tab.BROWSE -> if (on) FrostIcons.BrowseFilled else FrostIcons.Browse
+    Tab.PLAYLISTS -> if (on) FrostIcons.PlaylistFilled else FrostIcons.Playlist
+}
 
 /** Quiets the page behind the floating bars, so half a row in the gap between them does not shout. */
 @Composable
@@ -97,11 +94,14 @@ internal fun TabBar(selected: Tab, haze: HazeState, onSelect: (Tab) -> Unit) {
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
+                            // The press shape sits inside the bar, its corners following the bar's own.
+                            .padding(4.dp)
+                            .clip(RoundedCornerShape(12.dp))
                             .selectable(selected = on, role = Role.Tab) { onSelect(tab) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Icon(tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+                        Icon(tab.icon(on), contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
                         Text(tab.label, color = tint, style = FrostType.tab, maxLines = 1, softWrap = false)
                     }
                 }

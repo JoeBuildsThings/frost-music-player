@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.joebuildsthings.frost.ui.FrostIcons
 import com.joebuildsthings.frost.ui.IconAction
 import com.joebuildsthings.frost.ui.theme.FrostType
 import com.joebuildsthings.frost.ui.theme.Ink
@@ -91,7 +90,7 @@ internal fun PageFrame(
                 .padding(start = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconAction(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack)
+            IconAction(FrostIcons.Back, "Back", onBack)
             bar()
         }
     }

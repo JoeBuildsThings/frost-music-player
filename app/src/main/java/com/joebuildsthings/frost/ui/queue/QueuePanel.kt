@@ -101,7 +101,7 @@ internal fun QueuePanel(
                 EmptyNote(
                     title = "The queue is empty",
                     body = "Play a song, or choose Add to queue in its menu.",
-                    icon = FrostIcons.QueueMusic
+                    icon = FrostIcons.Queue
                 )
                 UndoBar(undo, { undo = null }, Modifier.align(Alignment.BottomCenter))
             }
@@ -119,10 +119,10 @@ internal fun QueuePanel(
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.copy(alpha = 0.1f)))
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp)) {
-                BarAction("Save as playlist", FrostIcons.PlaylistAdd, onSave, Modifier.weight(1f))
+                BarAction("Save as playlist", FrostIcons.AddToPlaylist, onSave, Modifier.weight(1f))
                 BarAction(
                     "Clear up next",
-                    FrostIcons.PlaylistRemove,
+                    FrostIcons.ClearQueue,
                     onClick = { undo = Undo("Up next cleared", onClear()) },
                     modifier = Modifier.weight(1f),
                     enabled = now < songs.lastIndex

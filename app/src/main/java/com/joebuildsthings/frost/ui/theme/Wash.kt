@@ -33,7 +33,7 @@ internal const val FROST_WIDE = 18
 internal const val FROST_TALL = 36
 
 /** How bright the frost must stay on light themes, and may get on dark ones, for text to read on it. */
-internal const val LIGHT_FLOOR = 0.56f
+internal const val LIGHT_FLOOR = 0.57f
 internal const val DARK_CEILING = 0.052f
 
 /** The frost behind the page, for anything that lies over it in a window of its own. Null on material themes. */

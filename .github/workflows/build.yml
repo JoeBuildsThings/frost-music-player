@@ -44,7 +44,7 @@ jobs:
 
       - name: Lint, unit tests and debug build
         # --continue: one run reports lint, test and compile problems together.
-        run: ./gradlew lintDebug testDebugUnitTest assembleDebug --continue --stacktrace
+        run: ./gradlew lintDebug testDebugUnitTest assembleDebug assemblePreview --continue --stacktrace
 
       - name: Upload lint and test reports
         if: always()
@@ -56,6 +56,14 @@ jobs:
             app/build/test-results/
           retention-days: 14
           if-no-files-found: ignore
+
+      - name: Upload preview APK
+        # Same speed as a release, so this is the one to judge on a phone.
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: frost-preview
+          path: app/build/outputs/apk/preview/app-preview.apk
+          retention-days: 14
 
       - name: Upload debug APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

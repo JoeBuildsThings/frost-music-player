@@ -23,9 +23,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -76,9 +73,10 @@ internal fun NowPlayingScreen(vm: FrostViewModel, leaving: Leaving, onBack: () -
     val stage: @Composable (Modifier, Dp) -> Unit = { modifier, sideGap ->
         Stage(vm, lyricsOpen && track != null, sideGap, modifier)
     }
-    val controls: @Composable ColumnScope.() -> Unit = {
+    val controls: @Composable ColumnScope.(Dp) -> Unit = { playSize ->
         Controls(
             vm = vm,
+            playSize = playSize,
             lyricsOpen = lyricsOpen,
             onLyrics = { lyricsOpen = !lyricsOpen },
             onPopup = { popup = it },
@@ -90,10 +88,10 @@ internal fun NowPlayingScreen(vm: FrostViewModel, leaving: Leaving, onBack: () -
         )
     }
     val closeAction: @Composable () -> Unit = {
-        IconAction(Icons.Rounded.KeyboardArrowDown, "Close player", close, iconSize = 32.dp)
+        IconAction(FrostIcons.ChevronDown, "Close player", close, iconSize = 32.dp)
     }
     val moreAction: @Composable () -> Unit = {
-        IconAction(Icons.Rounded.MoreVert, "More options", { popup = Popup.More }, enabled = track != null)
+        IconAction(FrostIcons.More, "More options", { popup = Popup.More }, enabled = track != null)
     }
 
     Box(
@@ -130,13 +128,14 @@ internal fun NowPlayingScreen(vm: FrostViewModel, leaving: Leaving, onBack: () -
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         RunningNotes(vm, { popup = Popup.Sleep }, { popup = Popup.Speed })
-                        controls()
+                        controls(72.dp)
                     }
                     moreAction()
                 }
             } else {
                 // As wide as the phone allows, and no taller than it is wide: the room that is left
                 // goes between the controls and not around the cover.
+                val play = if (maxHeight < 620.dp) 64.dp else 76.dp
                 val square = minOf(maxWidth, MaxCover + 32.dp) - 16.dp
                 Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(
@@ -164,7 +163,7 @@ internal fun NowPlayingScreen(vm: FrostViewModel, leaving: Leaving, onBack: () -
                                 .fillMaxWidth(),
                             16.dp
                         )
-                        controls()
+                        controls(play)
                     }
                 }
             }
@@ -207,6 +206,7 @@ private fun Stage(vm: FrostViewModel, lyrics: Boolean, sideGap: Dp, modifier: Mo
 @Composable
 private fun Controls(
     vm: FrostViewModel,
+    playSize: Dp,
     lyricsOpen: Boolean,
     onLyrics: () -> Unit,
     onPopup: (Popup) -> Unit,
@@ -224,6 +224,6 @@ private fun Controls(
     key(head) {
         SeekBar(head, enabled = track != null, onSeek = { vm.seekTo(it) })
     }
-    Transport(vm, playSize = 76.dp)
+    Transport(vm, playSize)
     LyricBar(vm, lyricsOpen && track != null, onLyrics, { onPopup(Popup.Queue) })
 }

@@ -16,8 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -109,7 +107,7 @@ fun SongsPage(
         tracks.isEmpty() && vm.songFilter == 2 -> PageNote(
             "No favorites yet",
             "Tap the heart on a song you love and it shows up here.",
-            topPad, bottomPad, SHOW_ALL, Icons.Rounded.FavoriteBorder
+            topPad, bottomPad, SHOW_ALL, FrostIcons.FavoriteBorder
         ) { vm.updateFilter(0) }
 
         tracks.isEmpty() -> PageNote(

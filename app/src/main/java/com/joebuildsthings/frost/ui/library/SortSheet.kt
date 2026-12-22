@@ -10,8 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +21,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.joebuildsthings.frost.FrostViewModel
 import com.joebuildsthings.frost.data.SortMode
+import com.joebuildsthings.frost.ui.FrostIcons
 import com.joebuildsthings.frost.ui.FrostSheet
 import com.joebuildsthings.frost.ui.theme.Accent
 import com.joebuildsthings.frost.ui.theme.FrostType
@@ -67,7 +66,7 @@ private fun Choices(title: String, options: List<Pair<Int, String>>, selected: I
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(label, color = if (on) Accent else Ink, style = FrostType.row, modifier = Modifier.weight(1f))
-                if (on) Icon(Icons.Rounded.Check, contentDescription = null, tint = Accent, modifier = Modifier.size(24.dp))
+                if (on) Icon(FrostIcons.Check, contentDescription = null, tint = Accent, modifier = Modifier.size(24.dp))
             }
         }
     }

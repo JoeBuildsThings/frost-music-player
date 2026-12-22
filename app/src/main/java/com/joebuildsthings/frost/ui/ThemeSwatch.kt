@@ -18,8 +18,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -131,7 +129,7 @@ private fun ThemeSwatch(theme: ThemeId, selected: Boolean, modifier: Modifier, o
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (selected) {
-                Icon(Icons.Rounded.Check, contentDescription = null, tint = Accent, modifier = Modifier.padding(end = 4.dp).size(16.dp))
+                Icon(FrostIcons.Check, contentDescription = null, tint = Accent, modifier = Modifier.padding(end = 4.dp).size(16.dp))
             }
             Text(
                 theme.label,

@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -16,6 +14,7 @@ import com.joebuildsthings.frost.FrostViewModel
 import com.joebuildsthings.frost.data.ArtistItem
 import com.joebuildsthings.frost.ui.Art
 import com.joebuildsthings.frost.ui.DetailSource
+import com.joebuildsthings.frost.ui.FrostIcons
 import com.joebuildsthings.frost.ui.ListRow
 import com.joebuildsthings.frost.ui.Overlay
 import com.joebuildsthings.frost.ui.countOf
@@ -36,7 +35,7 @@ fun ArtistsPage(
         PageNote(
             "No artists yet",
             "Artists show up here once Frost finds songs on this phone.",
-            topPad, bottomPad, "Scan again", Icons.Rounded.Person
+            topPad, bottomPad, "Scan again", FrostIcons.Artist
         ) { vm.scan() }
         return
     }

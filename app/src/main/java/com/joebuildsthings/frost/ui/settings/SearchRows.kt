@@ -20,11 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.joebuildsthings.frost.data.Track
 import com.joebuildsthings.frost.ui.Art
 import com.joebuildsthings.frost.ui.EqBars
+import com.joebuildsthings.frost.ui.FrostIcons
 import com.joebuildsthings.frost.ui.IconAction
 import com.joebuildsthings.frost.ui.SectionTitle
 import com.joebuildsthings.frost.ui.formatDuration
@@ -108,7 +104,7 @@ internal fun RowScope.SearchField(
                 .semantics { contentDescription = "Search your music" }
         )
         if (query.isNotEmpty()) {
-            IconAction(Icons.Rounded.Close, "Clear search", {
+            IconAction(FrostIcons.Close, "Clear search", {
                 onChange("")
                 focus.requestFocus()
             }, tint = InkMuted)
@@ -250,7 +246,7 @@ internal fun SongHitRow(
                     contentAlignment = Alignment.Center
                 ) {
                     if (selected == true) {
-                        Icon(Icons.Rounded.Check, contentDescription = null, tint = OnAccent, modifier = Modifier.size(26.dp))
+                        Icon(FrostIcons.Check, contentDescription = null, tint = OnAccent, modifier = Modifier.size(26.dp))
                     } else {
                         EqBars(playing)
                     }
@@ -259,12 +255,12 @@ internal fun SongHitRow(
         }
         HitText(track.title, remember(track, words) { detailFor(track, words) }, words, if (active) Accent else Ink)
         if (favorite) {
-            Icon(Icons.Rounded.Favorite, contentDescription = "Favorite", tint = Heart, modifier = Modifier.size(16.dp))
+            Icon(FrostIcons.Favorite, contentDescription = "Favorite", tint = Heart, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(10.dp))
         }
         Text(formatDuration(track.durationMs), color = InkMuted, style = FrostType.time)
         if (selected == null) {
-            IconAction(Icons.Rounded.MoreVert, "More options for ${track.title}", onMore, tint = InkMuted)
+            IconAction(FrostIcons.More, "More options for ${track.title}", onMore, tint = InkMuted)
         } else {
             Spacer(Modifier.width(16.dp))
         }

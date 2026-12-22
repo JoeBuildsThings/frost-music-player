@@ -29,9 +29,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -231,7 +228,7 @@ fun MenuItem(
             modifier = Modifier.weight(1f)
         )
         if (selected == true) {
-            Icon(Icons.Rounded.Check, contentDescription = null, tint = Accent, modifier = Modifier.size(24.dp))
+            Icon(FrostIcons.Check, contentDescription = null, tint = Accent, modifier = Modifier.size(24.dp))
         }
     }
 }
@@ -372,7 +369,7 @@ fun SleepSheet(vm: FrostViewModel, onDismiss: () -> Unit) {
             ) { close { vm.setSleepTimer(minutes) } }
         }
         if (on) {
-            MenuItem("Turn off timer", Icons.Rounded.Close) { close { vm.setSleepTimer(0) } }
+            MenuItem("Turn off timer", FrostIcons.TimerOff) { close { vm.setSleepTimer(0) } }
         }
     }
 }

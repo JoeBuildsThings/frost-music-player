@@ -16,8 +16,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -34,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.joebuildsthings.frost.ui.DialogTitle
+import com.joebuildsthings.frost.ui.FrostIcons
 import com.joebuildsthings.frost.ui.FrostSheet
 import com.joebuildsthings.frost.ui.theme.Accent
 import com.joebuildsthings.frost.ui.theme.FrostType
@@ -147,7 +146,7 @@ internal fun <T> ChoiceSheet(
                     ) {
                         SettingText(choice.label, choice.detail)
                         Box(Modifier.padding(start = 16.dp).size(24.dp)) {
-                            if (on) Icon(Icons.Rounded.Check, contentDescription = null, tint = Accent)
+                            if (on) Icon(FrostIcons.Check, contentDescription = null, tint = Accent)
                         }
                     }
                 }

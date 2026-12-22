@@ -59,7 +59,7 @@ fun BrowsePage(
                 } else {
                     "Frost reads the genre stored inside each music file, and yours carry none. Folders still work."
                 },
-                FrostIcons.MusicNote
+                FrostIcons.Genre
             )
             byGenre -> items(genres, key = { "g:" + it.name }) { genre ->
                 ListRow(
@@ -67,7 +67,7 @@ fun BrowsePage(
                     subtitle = countOf(genre.tracks.size, "song"),
                     onClick = { onOpen(Overlay.Detail(DetailSource.Genre(genre.name))) }
                 ) {
-                    Collage(remember(genre) { collageOf(genre.tracks) }, FrostIcons.MusicNote)
+                    Collage(remember(genre) { collageOf(genre.tracks) }, FrostIcons.Genre)
                 }
             }
             folders.isEmpty() -> note(
