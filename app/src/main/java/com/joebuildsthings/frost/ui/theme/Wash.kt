@@ -29,7 +29,7 @@ internal fun washOf(cover: Color, p: FrostPalette): Color {
         else -> ((cover.red - cover.green) / chroma + 4f) * 60f
     }
     val s = saturation.coerceIn(0f, 1f) * if (p.dark) 0.48f else 0.80f
-    val target = if (p.dark) 0.022f else 0.80f
+    val target = if (p.dark) 0.0105f else 0.815f
     var low = 0f
     var high = 1f
     repeat(14) {
