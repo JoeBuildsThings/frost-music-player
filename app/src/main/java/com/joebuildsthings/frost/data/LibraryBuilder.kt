@@ -6,7 +6,8 @@ class LibrarySnapshot(
     val albums: List<AlbumItem>,
     val artists: List<ArtistItem>,
     val folders: List<FolderItem>,
-    val allFolders: List<FolderItem>
+    val allFolders: List<FolderItem>,
+    val genres: List<GenreItem> = emptyList()
 )
 
 object SortMode {
@@ -40,7 +41,11 @@ object LibraryBuilder {
             ArtistItem(name, list.map { it.albumId }.distinct().size, list)
         }.sortedBy { it.name.lowercase() }
 
-        return LibrarySnapshot(kept, albums, artists, folderItems(kept), folderItems(longEnough))
+        val genres = kept.filter { it.genre.isNotBlank() }.groupBy { it.genre }
+            .map { (name, list) -> GenreItem(name, list) }
+            .sortedBy { it.name.lowercase() }
+
+        return LibrarySnapshot(kept, albums, artists, folderItems(kept), folderItems(longEnough), genres)
     }
 
     private fun folderItems(src: List<Track>): List<FolderItem> =

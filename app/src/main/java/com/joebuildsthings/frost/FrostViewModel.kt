@@ -26,6 +26,7 @@ import com.joebuildsthings.frost.data.TrackEdit
 import com.joebuildsthings.frost.data.applyEdits
 import com.joebuildsthings.frost.data.ArtistItem
 import com.joebuildsthings.frost.data.FolderItem
+import com.joebuildsthings.frost.data.GenreItem
 import com.joebuildsthings.frost.data.LibraryBuilder
 import com.joebuildsthings.frost.data.LibraryCache
 import com.joebuildsthings.frost.data.LibrarySnapshot
@@ -101,6 +102,8 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
     var albums by mutableStateOf<List<AlbumItem>>(emptyList())
         private set
     var artists by mutableStateOf<List<ArtistItem>>(emptyList())
+        private set
+    var genres by mutableStateOf<List<GenreItem>>(emptyList())
         private set
     var folders by mutableStateOf<List<FolderItem>>(emptyList())
         private set
@@ -416,6 +419,7 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         albums = lib.albums
         artists = lib.artists
         folders = lib.folders
+        genres = lib.genres
         allFolders = lib.allFolders
     }
 
@@ -448,23 +452,45 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun playNext(track: Track) {
+    fun playNext(track: Track) = playNext(listOf(track))
+
+    fun playNext(list: List<Track>) {
+        if (list.isEmpty()) return
         withController { c ->
             if (c.mediaItemCount == 0) {
-                play(listOf(track), 0)
+                play(list, 0)
             } else {
-                c.addMediaItem(c.currentMediaItemIndex + 1, track.toMediaItem())
+                c.addMediaItems(c.currentMediaItemIndex + 1, list.map { it.toMediaItem() })
             }
         }
     }
 
-    fun addToQueue(track: Track) {
+    fun addToQueue(track: Track) = addToQueue(listOf(track))
+
+    fun addToQueue(list: List<Track>) {
+        if (list.isEmpty()) return
         withController { c ->
-            if (c.mediaItemCount == 0) {
-                play(listOf(track), 0)
-            } else {
-                c.addMediaItem(track.toMediaItem())
-            }
+            if (c.mediaItemCount == 0) play(list, 0) else c.addMediaItems(list.map { it.toMediaItem() })
+        }
+    }
+
+    /** Moves a queued song. The playing song keeps playing wherever it ends up. */
+    fun moveInQueue(from: Int, to: Int) {
+        withController { c ->
+            val last = c.mediaItemCount - 1
+            if (from != to && from in 0..last && to in 0..last) c.moveMediaItem(from, to)
+        }
+    }
+
+    fun removeFromQueue(index: Int) {
+        withController { c -> if (index in 0 until c.mediaItemCount) c.removeMediaItem(index) }
+    }
+
+    /** Empties the queue after the playing song, which carries on. */
+    fun clearUpNext() {
+        withController { c ->
+            val from = c.currentMediaItemIndex + 1
+            if (from < c.mediaItemCount) c.removeMediaItems(from, c.mediaItemCount)
         }
     }
 
@@ -648,6 +674,11 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         persist()
     }
 
+    fun setFavorite(ids: Set<Long>, on: Boolean) {
+        favorites = if (on) favorites + ids else favorites - ids
+        persist()
+    }
+
     fun createPlaylist(name: String, firstTrackId: Long? = null): String {
         val clean = name.trim().ifEmpty { "New playlist" }
         val p = Playlist(UUID.randomUUID().toString(), clean, listOfNotNull(firstTrackId))
@@ -667,9 +698,18 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         persist()
     }
 
-    fun addToPlaylist(playlistId: String, trackId: Long) {
+    fun addToPlaylist(playlistId: String, trackId: Long) = addToPlaylist(playlistId, listOf(trackId))
+
+    fun addToPlaylist(playlistId: String, trackIds: List<Long>) {
         playlists = playlists.map {
-            if (it.id == playlistId && trackId !in it.trackIds) it.copy(trackIds = it.trackIds + trackId) else it
+            if (it.id == playlistId) it.copy(trackIds = (it.trackIds + trackIds).distinct()) else it
+        }
+        persist()
+    }
+
+    fun removeFromPlaylist(playlistId: String, trackIds: Set<Long>) {
+        playlists = playlists.map {
+            if (it.id == playlistId) it.copy(trackIds = it.trackIds.filter { id -> id !in trackIds }) else it
         }
         persist()
     }

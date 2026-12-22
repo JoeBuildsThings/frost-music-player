@@ -37,22 +37,6 @@ fun barHazeStyle(): HazeStyle {
     }
 }
 
-@Composable
-fun panelHazeStyle(): HazeStyle {
-    val p = LocalPalette.current
-    val dark = p.dark
-    return remember(p) {
-        val base = hazeBase(p)
-        HazeStyle(
-            backgroundColor = base,
-            tints = listOf(HazeTint(base.copy(alpha = if (dark) 0.40f else 0.34f))),
-            blurRadius = 28.dp,
-            noiseFactor = 0.02f,
-            fallbackTint = HazeTint(base.copy(alpha = 0.88f))
-        )
-    }
-}
-
 /** Frost keeps its original haze; material themes blur toward their own surface. */
 private fun hazeBase(p: FrostPalette): Color = when {
     p.material != Material.NONE -> p.bgTop
@@ -96,35 +80,4 @@ fun Modifier.glassFlat(shape: Shape = RoundedCornerShape(20.dp)): Modifier {
         .background(Brush.verticalGradient(listOf(p.flatTop, p.flatBottom)))
         .background(sheenBrush())
         .glassEdge(shape)
-}
-
-private fun DrawScope.blob(color: Color, cx: Float, cy: Float, r: Float) {
-    val c = Offset(cx, cy)
-    drawCircle(
-        brush = Brush.radialGradient(listOf(color, Color.Transparent), center = c, radius = r),
-        radius = r,
-        center = c
-    )
-}
-
-@Composable
-fun Modifier.dynamicGlow(colors: List<Color>?): Modifier {
-    val p = LocalPalette.current
-    if (p.material != Material.NONE) return this.materialBackground(p.material, p.bgTop)
-    val spec = tween<Color>(durationMillis = 900)
-    val c0 by animateColorAsState(colors?.getOrNull(0) ?: p.blobBlue, spec, label = "glow0")
-    val c1 by animateColorAsState(colors?.getOrNull(1) ?: p.blobMint, spec, label = "glow1")
-    val c2 by animateColorAsState(colors?.getOrNull(2) ?: p.blobPeach, spec, label = "glow2")
-    val c3 by animateColorAsState(colors?.getOrNull(3) ?: p.blobSky, spec, label = "glow3")
-    val dim = if (p.dark) 0.45f else 1f
-    val top = p.bgTop
-    val bottom = p.bgBottom
-    return this
-        .background(Brush.verticalGradient(listOf(top, bottom)))
-        .drawBehind {
-            blob(c0.copy(alpha = c0.alpha * dim), size.width * 0.10f, size.height * 0.08f, size.width * 0.95f)
-            blob(c1.copy(alpha = c1.alpha * dim), size.width * 0.98f, size.height * 0.42f, size.width * 0.80f)
-            blob(c2.copy(alpha = c2.alpha * dim), size.width * 0.15f, size.height * 0.70f, size.width * 0.85f)
-            blob(c3.copy(alpha = c3.alpha * dim), size.width * 0.90f, size.height * 0.96f, size.width * 0.80f)
-        }
 }

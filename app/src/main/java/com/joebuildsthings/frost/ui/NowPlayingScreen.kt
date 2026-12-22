@@ -70,9 +70,8 @@ import com.joebuildsthings.frost.ui.theme.AccentTint
 import com.joebuildsthings.frost.ui.theme.GlassShadow
 import com.joebuildsthings.frost.ui.theme.Ink
 import com.joebuildsthings.frost.ui.theme.InkMuted
-import com.joebuildsthings.frost.ui.theme.PanelScrim
-import com.joebuildsthings.frost.ui.theme.panelHazeStyle
-import com.joebuildsthings.frost.ui.theme.dynamicGlow
+import com.joebuildsthings.frost.ui.theme.barHazeStyle
+import com.joebuildsthings.frost.ui.theme.frostBackground
 import com.joebuildsthings.frost.ui.theme.glassEdge
 import com.joebuildsthings.frost.ui.theme.glassFlat
 import dev.chrisbanes.haze.hazeEffect
@@ -81,7 +80,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.delay
 
 @Composable
-fun NowPlayingScreen(vm: FrostViewModel, glowColors: List<Color>?, onBack: () -> Unit) {
+fun NowPlayingScreen(vm: FrostViewModel, coverColor: Color?, onBack: () -> Unit, onOpen: (Overlay) -> Unit) {
     val track = vm.current
     val context = LocalContext.current
     // What fills the middle of the screen: the album art, the lyrics or the queue.
@@ -123,16 +122,8 @@ fun NowPlayingScreen(vm: FrostViewModel, glowColors: List<Color>?, onBack: () ->
             Modifier
                 .fillMaxSize()
                 .hazeSource(state = hazeState)
-                .dynamicGlow(glowColors)
+                .frostBackground(coverColor)
         ) {
-            if (track != null) {
-                ArtBackdrop(track.albumId, 720, Modifier.fillMaxSize())
-            }
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(PanelScrim)
-            )
         }
 
         Column(
@@ -211,7 +202,7 @@ fun NowPlayingScreen(vm: FrostViewModel, glowColors: List<Color>?, onBack: () ->
                 Modifier
                     .fillMaxWidth()
                     .clip(panelShape)
-                    .hazeEffect(state = hazeState, style = panelHazeStyle())
+                    .hazeEffect(state = hazeState, style = barHazeStyle())
                     .glassEdge(panelShape)
                     .padding(horizontal = 20.dp, vertical = 16.dp)
             ) {

@@ -98,7 +98,7 @@ import com.joebuildsthings.frost.ui.theme.ArtPalette
 import com.joebuildsthings.frost.ui.theme.barHazeStyle
 import com.joebuildsthings.frost.ui.theme.Ink
 import com.joebuildsthings.frost.ui.theme.InkMuted
-import com.joebuildsthings.frost.ui.theme.dynamicGlow
+import com.joebuildsthings.frost.ui.theme.frostBackground
 import com.joebuildsthings.frost.ui.theme.glassEdge
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
@@ -190,9 +190,9 @@ fun FrostApp(vm: FrostViewModel) {
     val playlistsState = rememberLazyListState()
 
     val currentAlbum = vm.current?.albumId ?: 0L
-    val glowColors by produceState<List<Color>?>(null, currentAlbum) {
+    val coverColor by produceState<Color?>(null, currentAlbum) {
         value = if (currentAlbum > 0L) {
-            withContext(Dispatchers.IO) { ArtPalette.colorsFor(context, currentAlbum) }
+            withContext(Dispatchers.IO) { ArtPalette.colorOf(context, currentAlbum) }
         } else {
             null
         }
@@ -210,7 +210,7 @@ fun FrostApp(vm: FrostViewModel) {
             Modifier
                 .fillMaxSize()
                 .hazeSource(state = hazeState)
-                .dynamicGlow(glowColors)
+                .frostBackground(coverColor)
         ) {
             if (!granted) {
                 PermissionGate(
@@ -248,7 +248,7 @@ fun FrostApp(vm: FrostViewModel) {
                             push
                         )
                     } else {
-                        OverlayHost(target, vm, bottomPad, glowColors, push, pop)
+                        OverlayHost(target, vm, bottomPad, coverColor, push, pop)
                     }
                 }
             }
@@ -418,7 +418,7 @@ private fun OverlayHost(
     overlay: Overlay,
     vm: FrostViewModel,
     bottomPad: Dp,
-    glowColors: List<Color>?,
+    coverColor: Color?,
     onPush: (Overlay) -> Unit,
     onBack: () -> Unit
 ) {
@@ -428,8 +428,13 @@ private fun OverlayHost(
         when (overlay) {
             is Overlay.Detail -> DetailScreen(overlay.source, vm, bottomPad, onBack)
             Overlay.Search -> SearchScreen(vm, bottomPad, onBack, onPush)
-            Overlay.Settings -> SettingsScreen(vm, bottomPad, onBack)
-            Overlay.NowPlaying -> NowPlayingScreen(vm, glowColors, onBack)
+            Overlay.Settings -> SettingsScreen(vm, bottomPad, onBack, onPush)
+            Overlay.Equalizer -> EqualizerScreen(vm, bottomPad, onBack)
+            Overlay.NowPlaying -> NowPlayingScreen(vm, coverColor, onBack) { target ->
+                // The player is a sheet over the library: opening a page from it puts it away.
+                onBack()
+                onPush(target)
+            }
         }
     }
     }

@@ -54,6 +54,10 @@ private fun resolveDetail(source: DetailSource, vm: FrostViewModel): DetailInfo 
             a?.tracks?.firstOrNull()?.albumId ?: 0L
         )
     }
+    is DetailSource.Genre -> {
+        val list = vm.genres.firstOrNull { it.name == source.name }?.tracks ?: emptyList()
+        DetailInfo(source.name, countOf(list.size, "song"), list, list.firstOrNull()?.albumId ?: 0L)
+    }
     is DetailSource.Folder -> {
         val f = vm.folders.firstOrNull { it.path == source.path }
         DetailInfo(
