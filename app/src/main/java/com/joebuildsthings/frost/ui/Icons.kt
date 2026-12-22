@@ -71,4 +71,28 @@ object FrostIcons {
             "M15 1H9v2h6V1zm-4 13h2V8h-2v6zm8.03-6.61l1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42C16.07 4.74 14.12 4 12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9 9-4.03 9-9c0-2.12-.74-4.07-1.97-5.61zM12 20c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"
         )
     }
+    val Sort: ImageVector by lazy { glyph("Sort", "M3 18h6v-2H3v2z M3 6v2h18V6H3z M3 13h12v-2H3v2z") }
+    val Browse: ImageVector by lazy {
+        glyph(
+            "Browse",
+            "M5 3h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z " +
+                "M15 3h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z " +
+                "M5 13h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2z " +
+                "M15 13h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2z"
+        )
+    }
+    val History: ImageVector by lazy {
+        glyph(
+            "History",
+            "M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7" +
+                "c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.95 8.95 0 0 0 13 21a9 9 0 0 0 0-18z M12 8v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"
+        )
+    }
+    val MostPlayed: ImageVector by lazy { glyph("MostPlayed", "M5 13h3v7H5v-7z M10.5 4h3v16h-3V4z M16 9h3v11h-3V9z") }
+    val Added: ImageVector by lazy {
+        glyph(
+            "Added",
+            "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16z M11 7h2v4h4v2h-4v4h-2v-4H7v-2h4V7z"
+        )
+    }
 }

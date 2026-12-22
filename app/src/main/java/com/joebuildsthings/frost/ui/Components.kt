@@ -2,6 +2,7 @@ package com.joebuildsthings.frost.ui
 
 import android.graphics.Bitmap
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.InfiniteTransition
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -79,6 +81,7 @@ import com.joebuildsthings.frost.ui.theme.InkMuted
 import com.joebuildsthings.frost.ui.theme.OnAccent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 
 /** 1:05, or 1:02:09 once a recording passes an hour. */
 fun formatDuration(ms: Long): String {
@@ -92,6 +95,9 @@ fun formatDuration(ms: Long): String {
 /** "1 song", "252 songs". */
 fun countOf(n: Int, one: String, many: String = one + "s"): String = "$n ${if (n == 1) one else many}"
 
+private data class Cover(val bitmap: Bitmap?)
+
+/** Covers are drawn whole. A picture that is not square gets the tint beside it, never a cut. */
 @Composable
 fun Art(
     albumId: Long,
@@ -101,11 +107,18 @@ fun Art(
     iconSize: Dp = 22.dp
 ) {
     val context = LocalContext.current
-    val art by produceState<Bitmap?>(ArtCache.peek(albumId, requestPx), albumId, requestPx) {
-        value = ArtCache.peek(albumId, requestPx)
-            ?: withContext(Dispatchers.IO) { ArtCache.load(context, albumId, requestPx) }
+    // Null while loading, so the note only shows for songs that really have no cover.
+    val cover by produceState(
+        ArtCache.peek(albumId, requestPx)?.let(::Cover),
+        albumId,
+        requestPx
+    ) {
+        value = Cover(
+            ArtCache.peek(albumId, requestPx)
+                ?: withContext(Dispatchers.IO) { ArtCache.load(context, albumId, requestPx) }
+        )
     }
-    val image = remember(art) { art?.asImageBitmap() }
+    val image = remember(cover) { cover?.bitmap?.asImageBitmap() }
     Box(
         modifier
             .clip(RoundedCornerShape(corner))
@@ -116,14 +129,17 @@ fun Art(
             Image(
                 bitmap = image,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = if (nearlySquare(image.width, image.height)) ContentScale.Crop else ContentScale.Fit,
                 modifier = Modifier.fillMaxSize()
             )
-        } else {
+        } else if (cover != null) {
             Icon(FrostIcons.MusicNote, contentDescription = null, tint = Accent, modifier = Modifier.size(iconSize))
         }
     }
 }
+
+/** Off by a few pixels, a cover may fill its square instead of showing a hairline of tint. */
+private fun nearlySquare(width: Int, height: Int): Boolean = abs(width - height) <= maxOf(width, height) / 25
 
 /** Stands where a cover would, for rows that have none: folders, genres, playlists. */
 @Composable
@@ -293,7 +309,6 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
  * A song in a list. Rows sit straight on the background and run edge to edge; the list around
  * them must not add side padding. [selected] is null unless songs are being picked.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TrackRow(
     track: Track,
@@ -304,6 +319,75 @@ fun TrackRow(
     playing: Boolean = false,
     selected: Boolean? = null,
     onLongClick: (() -> Unit)? = null
+) {
+    SongLine(track, track.artist, active, favorite, onClick, onMore, playing, selected, onLongClick) {
+        Box(Modifier.size(48.dp)) {
+            Art(track.albumId, 128, Modifier.fillMaxSize())
+            if (selected == true) {
+                PickedMark(Modifier.matchParentSize())
+            } else if (active) {
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0x8C000000)),
+                    contentAlignment = Alignment.Center
+                ) { EqBars(playing) }
+            }
+        }
+    }
+}
+
+/** A song on its own album: the track number stands where the cover would repeat. */
+@Composable
+internal fun NumberedRow(
+    track: Track,
+    number: Int,
+    detail: String,
+    active: Boolean,
+    favorite: Boolean,
+    onClick: () -> Unit,
+    onMore: () -> Unit,
+    playing: Boolean,
+    selected: Boolean?,
+    onLongClick: () -> Unit
+) {
+    SongLine(track, detail, active, favorite, onClick, onMore, playing, selected, onLongClick) {
+        Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+            when {
+                selected == true -> PickedMark(Modifier.fillMaxSize())
+                active -> Bars(playing, Accent)
+                number > 0 -> Text("$number", color = InkMuted, style = FrostType.time, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PickedMark(modifier: Modifier) {
+    Box(
+        modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(Accent),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(Icons.Rounded.Check, contentDescription = null, tint = OnAccent, modifier = Modifier.size(26.dp))
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SongLine(
+    track: Track,
+    detail: String,
+    active: Boolean,
+    favorite: Boolean,
+    onClick: () -> Unit,
+    onMore: () -> Unit,
+    playing: Boolean,
+    selected: Boolean?,
+    onLongClick: (() -> Unit)?,
+    leading: @Composable () -> Unit
 ) {
     Row(
         Modifier
@@ -323,25 +407,8 @@ fun TrackRow(
             .heightIn(min = 64.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(48.dp)) {
-            Art(track.albumId, 128, Modifier.fillMaxSize())
-            if (active || selected == true) {
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (selected == true) Accent else Color(0x8C000000)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (selected == true) {
-                        Icon(Icons.Rounded.Check, contentDescription = null, tint = OnAccent, modifier = Modifier.size(26.dp))
-                    } else {
-                        EqBars(playing)
-                    }
-                }
-            }
-        }
-        RowText(track.title, track.artist, if (active) Accent else Ink, Modifier.weight(1f))
+        leading()
+        RowText(track.title, detail, if (active) Accent else Ink, Modifier.weight(1f))
         if (favorite) {
             Icon(Icons.Rounded.Favorite, contentDescription = "Favorite", tint = Heart, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(10.dp))
@@ -432,33 +499,44 @@ fun Modifier.pressScale(source: InteractionSource, pressedScale: Float = 0.93f):
 }
 
 @Composable
-fun EqBars(playing: Boolean) {
-    val transition = rememberInfiniteTransition(label = "eq")
-    val a by transition.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(520), RepeatMode.Reverse),
-        label = "a"
-    )
-    val b by transition.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(380), RepeatMode.Reverse),
-        label = "b"
-    )
-    val c by transition.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(460), RepeatMode.Reverse),
-        label = "c"
-    )
+fun EqBars(playing: Boolean) = Bars(playing, Color.White)
+
+/** Moves only while something plays and the bars can be seen, so a still screen stays still. */
+@Composable
+private fun Bars(playing: Boolean, color: Color) {
+    if (playing && !LocalCovered.current) {
+        val transition = rememberInfiniteTransition(label = "eq")
+        val a = transition.bar(520)
+        val b = transition.bar(380)
+        val c = transition.bar(460)
+        BarShape(color) { i ->
+            when (i) {
+                0 -> a.value
+                1 -> b.value
+                else -> c.value
+            }
+        }
+    } else {
+        BarShape(color) { i -> if (i == 1) 0.6f else 0.4f }
+    }
+}
+
+@Composable
+private fun InfiniteTransition.bar(ms: Int): State<Float> = animateFloat(
+    initialValue = 0.25f,
+    targetValue = 1f,
+    animationSpec = infiniteRepeatable(tween(ms), RepeatMode.Reverse),
+    label = "bar"
+)
+
+@Composable
+private fun BarShape(color: Color, height: (Int) -> Float) {
     Canvas(Modifier.size(20.dp)) {
         val w = size.width / 5f
-        val heights = if (playing) floatArrayOf(a, b, c) else floatArrayOf(0.35f, 0.6f, 0.45f)
         for (i in 0 until 3) {
-            val h = size.height * heights[i]
+            val h = size.height * height(i)
             drawRoundRect(
-                color = Color.White,
+                color = color,
                 topLeft = Offset(w * (i * 2), size.height - h),
                 size = Size(w, h),
                 cornerRadius = CornerRadius(w / 2f)
