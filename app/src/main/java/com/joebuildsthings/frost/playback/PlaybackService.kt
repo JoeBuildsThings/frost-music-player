@@ -70,6 +70,7 @@ class PlaybackService : MediaLibraryService() {
 
     private var session: MediaLibrarySession? = null
     private var exo: ExoPlayer? = null
+    private var queue: QueuePlayer? = null
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
     private lateinit var prefs: SharedPreferences
@@ -169,7 +170,9 @@ class PlaybackService : MediaLibraryService() {
         prefs.registerOnSharedPreferenceChangeListener(prefListener)
         player.addListener(PlayerEvents(player))
         attachEffects(player.audioSessionId)
-        session = MediaLibrarySession.Builder(this, player, LibraryCallback()).build()
+        val queuePlayer = QueuePlayer(player)
+        queue = queuePlayer
+        session = MediaLibrarySession.Builder(this, queuePlayer, LibraryCallback()).build()
         publishSleep()
     }
 
@@ -578,6 +581,7 @@ class PlaybackService : MediaLibraryService() {
         }
         session = null
         exo = null
+        queue = null
         io.shutdown()
         super.onDestroy()
     }
@@ -591,10 +595,12 @@ class PlaybackService : MediaLibraryService() {
             controller: MediaSession.ControllerInfo
         ): MediaSession.ConnectionResult {
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
-                .add(FrostSession.SET_SLEEP)
-                .build()
+            // Any app can connect to an exported service, so Frost's own commands stay with Frost.
+            if (controller.packageName == packageName) {
+                commands.add(FrostSession.SET_SLEEP).add(FrostSession.MOVE).add(FrostSession.CLEAR_UP_NEXT)
+            }
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-                .setAvailableSessionCommands(commands)
+                .setAvailableSessionCommands(commands.build())
                 .build()
         }
 
@@ -604,13 +610,16 @@ class PlaybackService : MediaLibraryService() {
             customCommand: SessionCommand,
             args: Bundle
         ): ListenableFuture<SessionResult> {
-            if (customCommand.customAction == FrostSession.ACTION_SET_SLEEP) {
-                setSleep(args.getInt(FrostSession.ARG_MINUTES, 0))
-                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            when (customCommand.customAction) {
+                FrostSession.ACTION_SET_SLEEP -> setSleep(args.getInt(FrostSession.ARG_MINUTES, 0))
+                FrostSession.ACTION_MOVE ->
+                    queue?.moveInPlayOrder(args.getInt(FrostSession.ARG_FROM, -1), args.getInt(FrostSession.ARG_TO, -1))
+                FrostSession.ACTION_CLEAR_UP_NEXT -> queue?.clearUpNext()
+                else -> return Futures.immediateFuture(
+                    SessionResult(SessionError(SessionError.ERROR_NOT_SUPPORTED, "Unknown command"))
+                )
             }
-            return Futures.immediateFuture(
-                SessionResult(SessionError(SessionError.ERROR_NOT_SUPPORTED, "Unknown command"))
-            )
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
 
         override fun onGetLibraryRoot(
@@ -712,7 +721,8 @@ class PlaybackService : MediaLibraryService() {
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>
         ): ListenableFuture<MutableList<MediaItem>> {
-            val needsTree = mediaItems.any { LibraryTree.containerOf(it.mediaId) != null }
+            // The tree names songs, so only controllers that may browse get answers from it.
+            val needsTree = canBrowse(controller) && mediaItems.any { LibraryTree.containerOf(it.mediaId) != null }
             if (!needsTree) {
                 return Futures.immediateFuture(mediaItems.mapNotNull { resolve(it, null) }.toMutableList())
             }
@@ -766,11 +776,13 @@ class PlaybackService : MediaLibraryService() {
         /**
          * Rebuilds the last queue when play is pressed with nothing loaded: a Bluetooth or wired
          * headset button, the lockscreen or Quick Settings resume card, a car screen, or the
-         * home screen widget after the app process was killed.
+         * home screen widget after the app process was killed. After a reboot the system only asks
+         * what the resume card should show, then the one song is enough.
          */
         override fun onPlaybackResumption(
             mediaSession: MediaSession,
-            controller: MediaSession.ControllerInfo
+            controller: MediaSession.ControllerInfo,
+            isForPlayback: Boolean
         ): ListenableFuture<MediaItemsWithStartPosition> {
             val result = SettableFuture.create<MediaItemsWithStartPosition>()
             io.execute {
@@ -783,11 +795,10 @@ class PlaybackService : MediaLibraryService() {
                     val edits = UserStore(this@PlaybackService).load().edits
                     val byId = applyEdits(LibraryCache(this@PlaybackService).load().orEmpty(), edits)
                         .associateBy { it.id }
-                    val items = saved.ids.map { id ->
-                        byId[id]?.toMediaItem(withUri = true) ?: bareMediaItem(id)
-                    }
-                    val index = saved.index.coerceIn(0, items.lastIndex)
-                    result.set(MediaItemsWithStartPosition(items, index, saved.positionMs))
+                    val index = saved.index.coerceIn(0, saved.ids.lastIndex)
+                    val ids = if (isForPlayback) saved.ids else listOf(saved.ids[index])
+                    val items = ids.map { id -> byId[id]?.toMediaItem(withUri = true) ?: bareMediaItem(id) }
+                    result.set(MediaItemsWithStartPosition(items, if (isForPlayback) index else 0, saved.positionMs))
                 } catch (e: Exception) {
                     result.setException(e)
                 }
