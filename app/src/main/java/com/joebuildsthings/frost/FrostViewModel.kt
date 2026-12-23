@@ -1,6 +1,5 @@
 package com.joebuildsthings.frost
 
-import com.joebuildsthings.frost.appearance.ThemeId
 import android.app.Application
 import android.content.ComponentName
 import android.content.Context
@@ -17,33 +16,43 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
+import com.joebuildsthings.frost.appearance.ThemeId
 import com.joebuildsthings.frost.data.AlbumItem
-import com.joebuildsthings.frost.data.BackupCodec
-import com.joebuildsthings.frost.data.M3u
-import com.joebuildsthings.frost.data.TrackEdit
-import com.joebuildsthings.frost.data.applyEdits
 import com.joebuildsthings.frost.data.ArtistItem
+import com.joebuildsthings.frost.data.BackupCodec
 import com.joebuildsthings.frost.data.FolderItem
+import com.joebuildsthings.frost.data.GenreItem
 import com.joebuildsthings.frost.data.LibraryBuilder
 import com.joebuildsthings.frost.data.LibraryCache
 import com.joebuildsthings.frost.data.LibrarySnapshot
+import com.joebuildsthings.frost.data.M3u
 import com.joebuildsthings.frost.data.MediaStoreRepository
 import com.joebuildsthings.frost.data.Playlist
 import com.joebuildsthings.frost.data.SessionStore
 import com.joebuildsthings.frost.data.Track
+import com.joebuildsthings.frost.data.TrackEdit
 import com.joebuildsthings.frost.data.UserData
 import com.joebuildsthings.frost.data.UserStore
+import com.joebuildsthings.frost.data.applyEdits
+import com.joebuildsthings.frost.data.nameKey
 import com.joebuildsthings.frost.lyrics.Lyrics
 import com.joebuildsthings.frost.lyrics.LyricsRepository
 import com.joebuildsthings.frost.lyrics.LyricsResult
 import com.joebuildsthings.frost.playback.FrostSession
 import com.joebuildsthings.frost.playback.GainMode
+import com.joebuildsthings.frost.playback.PlayOrder
 import com.joebuildsthings.frost.playback.PlaybackPrefs
 import com.joebuildsthings.frost.playback.PlaybackService
+import com.joebuildsthings.frost.playback.asPlayNext
+import com.joebuildsthings.frost.playback.navigationRepeat
 import com.joebuildsthings.frost.playback.toMediaItem
-import org.json.JSONObject
+import com.joebuildsthings.frost.playback.upNext
+import com.joebuildsthings.frost.ui.BrowseBy
+import com.joebuildsthings.frost.ui.strongPhone
 import java.util.UUID
 import java.util.concurrent.Executors
 import kotlin.coroutines.cancellation.CancellationException
@@ -54,6 +63,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 private const val TAG = "Frost"
 private const val MAX_IMPORT_BYTES = 4 * 1024 * 1024
@@ -96,11 +106,19 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
     private var countJob: Job? = null
     private var countedCurrent = false
 
+    /** Set once the cached library turns out to be from an older Frost, until a scan replaces it. */
+    private var cacheOutdated = false
+
+    /** The shuffled order an edit should lead to, and the timeline it stands in for. */
+    private var expectedOrder: Pair<Timeline, PlayOrder>? = null
+
     var tracks by mutableStateOf<List<Track>>(emptyList())
         private set
     var albums by mutableStateOf<List<AlbumItem>>(emptyList())
         private set
     var artists by mutableStateOf<List<ArtistItem>>(emptyList())
+        private set
+    var genres by mutableStateOf<List<GenreItem>>(emptyList())
         private set
     var folders by mutableStateOf<List<FolderItem>>(emptyList())
         private set
@@ -132,6 +150,9 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
 
     var current by mutableStateOf<Track?>(null)
         private set
+    /** True until it is known whether the last queue comes back, so nobody is greeted as new by mistake. */
+    var restoring by mutableStateOf(true)
+        private set
     var isPlaying by mutableStateOf(false)
         private set
     var playWhenReady by mutableStateOf(false)
@@ -146,6 +167,16 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var queueIndex by mutableStateOf(0)
         private set
+
+    /** Queue indices of the songs after the current one, in the order they will really play. */
+    var playOrder by mutableStateOf<List<Int>>(emptyList())
+        private set
+
+    /** Queue index that next and previous lead to with shuffle and repeat applied, -1 for none. */
+    var nextIndex by mutableStateOf(C.INDEX_UNSET)
+        private set
+    var previousIndex by mutableStateOf(C.INDEX_UNSET)
+        private set
     var sleepEndsAt by mutableStateOf(0L)
         private set
     var sleepMinutes by mutableStateOf(0)
@@ -156,7 +187,11 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var songFilter by mutableStateOf(0)
         private set
+    var browseBy by mutableStateOf(BrowseBy.ARTISTS)
+        private set
     var onlineLyrics by mutableStateOf(true)
+        private set
+    var liveGlass by mutableStateOf(false)
         private set
     var skipSilence by mutableStateOf(false)
         private set
@@ -208,7 +243,7 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             // Read the library cache alongside user data instead of after it, so the
             // cached list is on screen sooner on slow phones.
-            val cachedLoad = async(Dispatchers.IO) { libraryCache.load() }
+            val cachedLoad = async(Dispatchers.IO) { libraryCache.read() }
             val data = withContext(Dispatchers.IO) { store.load() }
             favorites = data.favorites
             playlists = data.playlists
@@ -220,8 +255,10 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
             edits = data.edits
             userReady.complete(Unit)
 
-            val cached = cachedLoad.await()
-            if (cached != null && cached.isNotEmpty() && !scanned) {
+            val cache = cachedLoad.await()
+            val cached = cache?.tracks.orEmpty()
+            cacheOutdated = cache?.current == false
+            if (cached.isNotEmpty() && !scanned) {
                 setRaw(cached)
                 val visible = applyEdits(cached, edits)
                 byId = visible.associateBy { it.id }
@@ -263,6 +300,7 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
                 maybeRestore()
             } catch (e: Exception) {
                 Log.e(TAG, "Player connection failed", e)
+                restoring = false
             }
         }, ContextCompat.getMainExecutor(app))
     }
@@ -302,6 +340,48 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         speed = player.playbackParameters.speed
         queueIndex = player.currentMediaItemIndex
         current = queue.getOrNull(player.currentMediaItemIndex)
+        if (current != null) restoring = false
+        syncOrder(player)
+    }
+
+    private fun syncOrder(player: Player) {
+        val timeline = player.currentTimeline
+        val index = player.currentMediaItemIndex
+        val shuffled = player.shuffleModeEnabled
+        val repeat = navigationRepeat(player.repeatMode)
+        val expected = expectedOrder?.takeIf { shuffled && it.first === timeline }?.second
+        if (expected == null) expectedOrder = null
+        if (index !in 0 until timeline.windowCount) {
+            playOrder = emptyList()
+            nextIndex = C.INDEX_UNSET
+            previousIndex = C.INDEX_UNSET
+            return
+        }
+        val wraps = repeat == Player.REPEAT_MODE_ALL
+        fun after(i: Int): Int = expected?.next(i, wraps) ?: timeline.getNextWindowIndex(i, repeat, shuffled)
+        nextIndex = after(index)
+        previousIndex = expected?.previous(index, wraps) ?: timeline.getPreviousWindowIndex(index, repeat, shuffled)
+        playOrder = upNext(index, MAX_PLAY_ORDER, ::after)
+    }
+
+    /**
+     * Runs a queue edit. A controller forgets the shuffled order until the service answers, which
+     * would flash a wrong list, so with shuffle on [reorder] works out the result ahead of it.
+     */
+    private fun editQueue(c: MediaController, reorder: (PlayOrder) -> PlayOrder, edit: () -> Unit) {
+        val before = c.currentTimeline
+        val order = if (c.shuffleModeEnabled) {
+            expectedOrder?.takeIf { it.first === before }?.second ?: PlayOrder.of(before)
+        } else {
+            null
+        }
+        edit()
+        val after = order?.let(reorder) ?: return
+        if (after.getLength() != c.currentTimeline.windowCount) return
+        expectedOrder = c.currentTimeline to after
+        // The controller reports its change a moment later. The queue and its order must agree now.
+        if (c.currentTimeline !== before) rebuildQueue(c)
+        syncPlayer(c)
     }
 
     // ---------- history and session ----------
@@ -337,9 +417,12 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         restored = true
         if (c.mediaItemCount > 0) return
         viewModelScope.launch {
-            val s = withContext(Dispatchers.IO) { sessionStore.load() } ?: return@launch
-            val items = s.ids.mapNotNull { byId[it] }
-            if (items.isEmpty()) return@launch
+            val s = withContext(Dispatchers.IO) { sessionStore.load() }
+            val items = s?.ids.orEmpty().mapNotNull { byId[it] }
+            if (s == null || items.isEmpty()) {
+                restoring = false
+                return@launch
+            }
             val currentId = s.ids.getOrNull(s.index)
             val idx = items.indexOfFirst { it.id == currentId }.let { if (it < 0) 0 else it }
             c.setMediaItems(items.map { it.toMediaItem() }, idx, s.positionMs)
@@ -362,6 +445,8 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
                 Log.e(TAG, "Library scan failed", e)
                 null
             }
+            if (raw != null && raw == rawTracks && cacheOutdated) io.execute { libraryCache.save(raw) }
+            if (raw != null) cacheOutdated = false
             if (raw != null && (!scanned || raw != rawTracks)) {
                 setRaw(raw)
                 val visible = applyEdits(raw, edits)
@@ -387,7 +472,7 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
     fun loadIfNeeded() {
         viewModelScope.launch {
             cacheChecked.await()
-            if (!scanned) scan()
+            if (!scanned || cacheOutdated) scan()
         }
     }
 
@@ -416,7 +501,14 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         albums = lib.albums
         artists = lib.artists
         folders = lib.folders
+        genres = lib.genres
         allFolders = lib.allFolders
+    }
+
+    /** Finds an artist by any name artistNames gives, whatever the case. */
+    fun artistNamed(name: String): ArtistItem? {
+        val key = nameKey(name)
+        return artists.firstOrNull { nameKey(it.name) == key }
     }
 
     // ---------- playback ----------
@@ -448,23 +540,86 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun playNext(track: Track) {
+    fun playNext(track: Track) = playNext(listOf(track))
+
+    fun playNext(list: List<Track>) {
+        if (list.isEmpty()) return
         withController { c ->
             if (c.mediaItemCount == 0) {
-                play(listOf(track), 0)
+                play(list, 0)
             } else {
-                c.addMediaItem(c.currentMediaItemIndex + 1, track.toMediaItem())
+                val at = c.currentMediaItemIndex
+                val added = at + 1..at + list.size
+                editQueue(c, { it.cloneAndInsert(at + 1, list.size).withNext(added, at) }) {
+                    c.addMediaItems(at + 1, list.map { it.toMediaItem().asPlayNext() })
+                }
             }
         }
     }
 
-    fun addToQueue(track: Track) {
+    fun addToQueue(track: Track) = addToQueue(listOf(track))
+
+    fun addToQueue(list: List<Track>) {
+        if (list.isEmpty()) return
         withController { c ->
             if (c.mediaItemCount == 0) {
-                play(listOf(track), 0)
+                play(list, 0)
             } else {
-                c.addMediaItem(track.toMediaItem())
+                val end = c.mediaItemCount
+                editQueue(c, { it.cloneAndInsert(end, list.size) }) { c.addMediaItems(list.map { it.toMediaItem() }) }
             }
+        }
+    }
+
+    /**
+     * Moves the song at queue index [from] to the turn the song at [to] has. With shuffle on that
+     * changes the play order and leaves queue indices alone, so [playOrder] entries can be passed
+     * straight in. The playing song keeps playing wherever it ends up.
+     */
+    fun moveInQueue(from: Int, to: Int) {
+        withController { c ->
+            val last = c.mediaItemCount - 1
+            if (from == to || from !in 0..last || to !in 0..last) return@withController
+            if (!c.shuffleModeEnabled) {
+                c.moveMediaItem(from, to)
+                return@withController
+            }
+            editQueue(c, { it.moved(from, to) }) {
+                val args = Bundle().apply {
+                    putInt(FrostSession.ARG_FROM, from)
+                    putInt(FrostSession.ARG_TO, to)
+                }
+                val done = c.sendCustomCommand(FrostSession.MOVE, args)
+                done.addListener({
+                    if (runCatching { done.get().resultCode }.getOrNull() != SessionResult.RESULT_SUCCESS) {
+                        expectedOrder = null
+                        controller?.let(::syncOrder)
+                    }
+                }, ContextCompat.getMainExecutor(getApplication()))
+            }
+        }
+    }
+
+    fun removeFromQueue(index: Int) {
+        withController { c ->
+            if (index in 0 until c.mediaItemCount) {
+                editQueue(c, { it.cloneAndRemove(index, index + 1) }) { c.removeMediaItem(index) }
+            }
+        }
+    }
+
+    /** Removes exactly the songs still to play, everything [playOrder] stands for. The playing song carries on. */
+    fun clearUpNext() {
+        withController { c -> c.sendCustomCommand(FrostSession.CLEAR_UP_NEXT, Bundle.EMPTY) }
+    }
+
+    /** Goes to a queue position and stays paused or playing, as it was. */
+    fun skipTo(index: Int) {
+        withController { c ->
+            if (index !in 0 until c.mediaItemCount) return@withController
+            c.seekTo(index, 0L)
+            // After an error the player sits idle and a seek alone loads nothing.
+            if (c.playbackState == Player.STATE_IDLE) c.prepare()
         }
     }
 
@@ -491,7 +646,7 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
                 when (c.playbackState) {
                     // After an error the player sits idle and play() alone does nothing.
                     Player.STATE_IDLE -> c.prepare()
-                    Player.STATE_ENDED -> c.seekTo(0, 0L)
+                    Player.STATE_ENDED -> c.seekTo(c.currentTimeline.getFirstWindowIndex(c.shuffleModeEnabled), 0L)
                 }
                 c.play()
             }
@@ -533,12 +688,8 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun cycleSpeed() {
-        withController {
-            val order = listOf(1f, 1.25f, 1.5f, 2f, 0.75f)
-            val i = order.indexOfFirst { s -> kotlin.math.abs(s - it.playbackParameters.speed) < 0.01f }
-            it.setPlaybackSpeed(order[(i + 1) % order.size])
-        }
+    fun updateSpeed(to: Float) {
+        withController { it.setPlaybackSpeed(to.coerceIn(0.5f, 2f)) }
     }
 
     fun positionMs(): Long = controller?.currentPosition ?: 0L
@@ -648,6 +799,11 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         persist()
     }
 
+    fun setFavorite(ids: Set<Long>, on: Boolean) {
+        favorites = if (on) favorites + ids else favorites - ids
+        persist()
+    }
+
     fun createPlaylist(name: String, firstTrackId: Long? = null): String {
         val clean = name.trim().ifEmpty { "New playlist" }
         val p = Playlist(UUID.randomUUID().toString(), clean, listOfNotNull(firstTrackId))
@@ -667,9 +823,18 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         persist()
     }
 
-    fun addToPlaylist(playlistId: String, trackId: Long) {
+    fun addToPlaylist(playlistId: String, trackId: Long) = addToPlaylist(playlistId, listOf(trackId))
+
+    fun addToPlaylist(playlistId: String, trackIds: List<Long>) {
         playlists = playlists.map {
-            if (it.id == playlistId && trackId !in it.trackIds) it.copy(trackIds = it.trackIds + trackId) else it
+            if (it.id == playlistId) it.copy(trackIds = (it.trackIds + trackIds).distinct()) else it
+        }
+        persist()
+    }
+
+    fun removeFromPlaylist(playlistId: String, trackIds: Set<Long>) {
+        playlists = playlists.map {
+            if (it.id == playlistId) it.copy(trackIds = it.trackIds.filter { id -> id !in trackIds }) else it
         }
         persist()
     }
@@ -750,12 +915,10 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         lyricsJob?.cancel()
         lyrics = LyricsState.Loading
         lyricsJob = viewModelScope.launch {
-            if (!force) {
-                val cached = withContext(Dispatchers.IO) { lyricsRepo.cached(track) }
-                if (cached != null) {
-                    lyrics = cached.toState()
-                    return@launch
-                }
+            val local = withContext(Dispatchers.IO) { lyricsRepo.local(track, useCache = !force) }
+            if (local != null) {
+                lyrics = local.toState()
+                return@launch
             }
             if (!onlineLyrics) {
                 lyrics = LyricsState.Disabled
@@ -795,8 +958,21 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
             ?: if (p.getBoolean(PlaybackPrefs.DARK_MODE, false)) ThemeId.NIGHT else ThemeId.FROST
         onlineLyrics = p.getBoolean(PlaybackPrefs.ONLINE_LYRICS, true)
         skipSilence = p.getBoolean(PlaybackPrefs.SKIP_SILENCE, false)
+        liveGlass = p.getBoolean(PlaybackPrefs.LIVE_GLASS, strongPhone(getApplication()))
+        browseBy = p.getString(PlaybackPrefs.BROWSE_BY, null)
+            ?.let { name -> BrowseBy.entries.firstOrNull { it.name == name } } ?: BrowseBy.ARTISTS
         gainMode = p.getInt(PlaybackPrefs.REPLAY_GAIN, GainMode.OFF)
         fadeMs = p.getInt(PlaybackPrefs.FADE_MS, 0)
+    }
+
+    fun updateBrowseBy(by: BrowseBy) {
+        browseBy = by
+        prefs().edit().putString(PlaybackPrefs.BROWSE_BY, by.name).apply()
+    }
+
+    fun updateLiveGlass(on: Boolean) {
+        liveGlass = on
+        prefs().edit().putBoolean(PlaybackPrefs.LIVE_GLASS, on).apply()
     }
 
     fun updateSkipSilence(on: Boolean) {
@@ -987,5 +1163,10 @@ class FrostViewModel(app: Application) : AndroidViewModel(app) {
         // shutdown lets already queued saves finish.
         io.shutdown()
         super.onCleared()
+    }
+
+    companion object {
+        /** More upcoming songs than anyone scrolls through, few enough to work out on every change. */
+        const val MAX_PLAY_ORDER = 1_000
     }
 }

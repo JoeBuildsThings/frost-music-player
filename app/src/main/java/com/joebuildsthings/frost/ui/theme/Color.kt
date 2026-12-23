@@ -19,14 +19,10 @@ class FrostPalette(
     val accentTint: Color,
     val glassTop: Color,
     val glassBottom: Color,
-    val flatTop: Color,
-    val flatBottom: Color,
-    val glassFlat: Color,
     val edgeStrong: Color,
     val edgeFade: Color,
     val shadow: Color,
     val surface: Color,
-    val scrim: Color,
     /** Icons and text drawn on top of [accent]. */
     val onAccent: Color = Color.White,
     /** The surface behind the glass; NONE keeps the frost colour fields. */
@@ -35,26 +31,22 @@ class FrostPalette(
 
 val LightPalette = FrostPalette(
     dark = false,
-    bgTop = Color(0xFFEAF2FF),
-    bgBottom = Color(0xFFFCF9F4),
+    bgTop = Color(0xFFD9E7F8),
+    bgBottom = Color(0xFFE6EFFA),
     blobBlue = Color(0xFF8EB8FF),
     blobMint = Color(0xFF8FE3C8),
     blobPeach = Color(0xFFFFB98F),
     blobSky = Color(0xFFA5D8FF),
     ink = Color(0xFF0E1726),
-    inkMuted = Color(0xFF566376),
-    accent = Color(0xFF1A5FE0),
-    accentTint = Color(0x1F1A5FE0),
+    inkMuted = Color(0xFF3F4B5E),
+    accent = Color(0xFF1349BC),
+    accentTint = Color(0x1F1349BC),
     glassTop = Color(0xC2FFFFFF),
     glassBottom = Color(0x6BFFFFFF),
-    flatTop = Color(0xB3FFFFFF),
-    flatBottom = Color(0x59FFFFFF),
-    glassFlat = Color(0x99FFFFFF),
     edgeStrong = Color(0xFFFFFFFF),
-    edgeFade = Color(0x99FFFFFF),
+    edgeFade = Color(0x4D7C95B3),
     shadow = Color(0x331E3A66),
-    surface = Color(0xF7FFFFFF),
-    scrim = Color(0x61FFFFFF)
+    surface = Color(0xF7EDF4FC)
 )
 
 val DarkPalette = FrostPalette(
@@ -66,19 +58,16 @@ val DarkPalette = FrostPalette(
     blobPeach = Color(0xFFC9703A),
     blobSky = Color(0xFF3590C8),
     ink = Color(0xFFF1F5F9),
-    inkMuted = Color(0xFFA3B0C2),
-    accent = Color(0xFF3F7FF2),
-    accentTint = Color(0x333F7FF2),
+    inkMuted = Color(0xFFB4C0D0),
+    accent = Color(0xFF86B2FF),
+    accentTint = Color(0x3386B2FF),
     glassTop = Color(0x38FFFFFF),
     glassBottom = Color(0x14FFFFFF),
-    flatTop = Color(0x2EFFFFFF),
-    flatBottom = Color(0x12FFFFFF),
-    glassFlat = Color(0x26FFFFFF),
     edgeStrong = Color(0x80FFFFFF),
     edgeFade = Color(0x1FFFFFFF),
     shadow = Color(0x66000000),
     surface = Color(0xF21B2433),
-    scrim = Color(0x80000000)
+    onAccent = Color(0xFF0B1220)
 )
 
 // Material themes. Every text colour is checked against the base and both texture tones
@@ -98,14 +87,10 @@ val WalnutPalette = FrostPalette(
     accentTint = Color(0x33D9A441),
     glassTop = Color(0x33FFFFFF),
     glassBottom = Color(0x14FFFFFF),
-    flatTop = Color(0x2BFFFFFF),
-    flatBottom = Color(0x10FFFFFF),
-    glassFlat = Color(0x24FFFFFF),
     edgeStrong = Color(0x73FFFFFF),
     edgeFade = Color(0x1AFFFFFF),
     shadow = Color(0x73000000),
     surface = Color(0xF2352419),
-    scrim = Color(0x99000000),
     onAccent = Color(0xFF1E140C),
     material = Material.WALNUT
 )
@@ -124,14 +109,10 @@ val MaplePalette = FrostPalette(
     accentTint = Color(0x245E3208),
     glassTop = Color(0xA6FFFBF4),
     glassBottom = Color(0x59FFFBF4),
-    flatTop = Color(0x99FFFBF4),
-    flatBottom = Color(0x4DFFFBF4),
-    glassFlat = Color(0x85FFFBF4),
     edgeStrong = Color(0xFFFFFFFF),
     edgeFade = Color(0x99FFFFFF),
     shadow = Color(0x334A2E10),
     surface = Color(0xF7FFFBF4),
-    scrim = Color(0x66F2E6D2),
     material = Material.MAPLE
 )
 
@@ -149,14 +130,10 @@ val LawnPalette = FrostPalette(
     accentTint = Color(0x240B3D1F),
     glassTop = Color(0xA6FFFFFF),
     glassBottom = Color(0x59FFFFFF),
-    flatTop = Color(0x99FFFFFF),
-    flatBottom = Color(0x4DFFFFFF),
-    glassFlat = Color(0x85FFFFFF),
     edgeStrong = Color(0xFFFFFFFF),
     edgeFade = Color(0x99FFFFFF),
     shadow = Color(0x33143A1C),
     surface = Color(0xF7FFFFFF),
-    scrim = Color(0x66E8F5E0),
     material = Material.LAWN
 )
 
@@ -174,14 +151,10 @@ val PitchPalette = FrostPalette(
     accentTint = Color(0x33FFD95C),
     glassTop = Color(0x38FFFFFF),
     glassBottom = Color(0x14FFFFFF),
-    flatTop = Color(0x2EFFFFFF),
-    flatBottom = Color(0x12FFFFFF),
-    glassFlat = Color(0x26FFFFFF),
     edgeStrong = Color(0x80FFFFFF),
     edgeFade = Color(0x1FFFFFFF),
     shadow = Color(0x66000000),
     surface = Color(0xF2163A24),
-    scrim = Color(0x99000000),
     onAccent = Color(0xFF1A1A1A),
     material = Material.PITCH
 )
@@ -204,14 +177,6 @@ val BgTop: Color
     @Composable @ReadOnlyComposable get() = LocalPalette.current.bgTop
 val BgBottom: Color
     @Composable @ReadOnlyComposable get() = LocalPalette.current.bgBottom
-val BlobBlue: Color
-    @Composable @ReadOnlyComposable get() = LocalPalette.current.blobBlue
-val BlobMint: Color
-    @Composable @ReadOnlyComposable get() = LocalPalette.current.blobMint
-val BlobPeach: Color
-    @Composable @ReadOnlyComposable get() = LocalPalette.current.blobPeach
-val BlobSky: Color
-    @Composable @ReadOnlyComposable get() = LocalPalette.current.blobSky
 val Ink: Color
     @Composable @ReadOnlyComposable get() = LocalPalette.current.ink
 val InkMuted: Color
@@ -220,8 +185,6 @@ val Accent: Color
     @Composable @ReadOnlyComposable get() = LocalPalette.current.accent
 val AccentTint: Color
     @Composable @ReadOnlyComposable get() = LocalPalette.current.accentTint
-val GlassFlat: Color
-    @Composable @ReadOnlyComposable get() = LocalPalette.current.glassFlat
 val GlassEdgeStrong: Color
     @Composable @ReadOnlyComposable get() = LocalPalette.current.edgeStrong
 val GlassEdgeFade: Color
@@ -230,5 +193,9 @@ val GlassShadow: Color
     @Composable @ReadOnlyComposable get() = LocalPalette.current.shadow
 val PanelSurface: Color
     @Composable @ReadOnlyComposable get() = LocalPalette.current.surface
-val PanelScrim: Color
-    @Composable @ReadOnlyComposable get() = LocalPalette.current.scrim
+
+/** A favorite is a red heart in every theme, the one warm mark in the app. */
+val Heart: Color
+    @Composable @ReadOnlyComposable get() = heartFor(LocalPalette.current)
+
+fun heartFor(p: FrostPalette): Color = if (p.dark) Color(0xFFFF939C) else Color(0xFFB4182F)

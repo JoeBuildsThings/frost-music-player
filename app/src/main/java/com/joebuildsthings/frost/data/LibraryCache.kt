@@ -5,14 +5,21 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
+/** [current] is false when an older Frost wrote the cache, so songs lack newer details such as genres. */
+class CachedLibrary(val tracks: List<Track>, val current: Boolean)
+
 class LibraryCache(private val file: File) {
 
     constructor(context: Context) : this(File(context.filesDir, FILE_NAME))
 
-    fun load(): List<Track>? {
+    fun load(): List<Track>? = read()?.tracks
+
+    fun read(): CachedLibrary? {
         val text = file.readTextAtomically() ?: return null
         return try {
-            val arr = JSONArray(text)
+            // Up to Frost 0.7 the file was a bare list of songs.
+            val root = if (text.startsWith("[")) null else JSONObject(text)
+            val arr = root?.getJSONArray("tracks") ?: JSONArray(text)
             val out = ArrayList<Track>(arr.length())
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
@@ -26,11 +33,15 @@ class LibraryCache(private val file: File) {
                         trackNo = o.getInt("n"),
                         durationMs = o.getLong("d"),
                         folder = o.getString("f"),
-                        addedAt = o.optLong("da", 0L)
+                        addedAt = o.optLong("da", 0L),
+                        albumArtist = o.optString("aa"),
+                        genre = o.optString("g"),
+                        year = o.optInt("y", 0),
+                        discNo = o.optInt("dn", 0)
                     )
                 )
             }
-            out
+            CachedLibrary(out, root?.optInt("v") == VERSION)
         } catch (e: Exception) {
             null
         }
@@ -40,23 +51,29 @@ class LibraryCache(private val file: File) {
     fun save(tracks: List<Track>) {
         val arr = JSONArray()
         tracks.forEach { t ->
-            arr.put(
-                JSONObject()
-                    .put("id", t.id)
-                    .put("t", t.title)
-                    .put("a", t.artist)
-                    .put("al", t.album)
-                    .put("ai", t.albumId)
-                    .put("n", t.trackNo)
-                    .put("d", t.durationMs)
-                    .put("f", t.folder)
-                    .put("da", t.addedAt)
-            )
+            val o = JSONObject()
+                .put("id", t.id)
+                .put("t", t.title)
+                .put("a", t.artist)
+                .put("al", t.album)
+                .put("ai", t.albumId)
+                .put("n", t.trackNo)
+                .put("d", t.durationMs)
+                .put("f", t.folder)
+                .put("da", t.addedAt)
+            if (t.albumArtist.isNotEmpty()) o.put("aa", t.albumArtist)
+            if (t.genre.isNotEmpty()) o.put("g", t.genre)
+            if (t.year > 0) o.put("y", t.year)
+            if (t.discNo > 0) o.put("dn", t.discNo)
+            arr.put(o)
         }
-        file.writeTextAtomically(arr.toString())
+        file.writeTextAtomically(JSONObject().put("v", VERSION).put("tracks", arr).toString())
     }
 
     companion object {
         const val FILE_NAME = "frost_library.json"
+
+        /** Raise this when a scan starts reading something new, so every phone scans once more. */
+        private const val VERSION = 2
     }
 }

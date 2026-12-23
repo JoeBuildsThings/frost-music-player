@@ -33,6 +33,15 @@ class TrackMatcher(library: List<Track>) {
     private val byTitle: Map<String, List<Track>> = library.groupBy { norm(it.title) }
 
     fun find(title: String, artist: String?, album: String?, durationS: Int?): Track? {
+        lookUp(title, artist, album, durationS)?.let { return it }
+        // Backups from before Frost read file names hold "Artist - Song" as the title.
+        if (artist != null && artist != UNKNOWN_ARTIST) return null
+        val named = FileName.parse(title) ?: return null
+        val by = named.artist ?: UNKNOWN_ARTIST
+        return lookUp(named.title, by, album, durationS)?.takeIf { norm(it.artist) == norm(by) }
+    }
+
+    private fun lookUp(title: String, artist: String?, album: String?, durationS: Int?): Track? {
         val exact = if (artist != null) byTitleArtist[key(title, artist)].orEmpty() else emptyList()
         val pool = exact.ifEmpty { byTitle[norm(title)].orEmpty() }
         if (pool.isEmpty()) return null
