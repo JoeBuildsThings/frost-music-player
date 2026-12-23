@@ -1,0 +1,22 @@
+Frost plays the songs already on your phone. No account, no ads, no tracking.
+
+Listening
+* Synced lyrics, from your own files first, then from LRCLIB
+* A queue you can drag into order, clear or save as a playlist
+* Equalizer, bass boost, speed control and a sleep timer
+* Even volume with ReplayGain, fades between songs and silence skipping
+
+Your library
+* Songs, albums, artists, genres, folders and playlists
+* Fix wrong song titles without changing your files
+* M3U playlists save and load
+* One backup file carries favorites, playlists, play counts and settings to a new phone
+
+Everywhere else
+* Android Auto and two home screen widgets
+* Lock screen, Bluetooth and headset controls
+* Six looks: Frost, Night, Walnut, Maple, Lawn and Pitch
+
+Frost goes online for two things only: checking GitHub for a new version, and looking up lyrics for a song that has none. Online lyrics can be turned off in Settings.
+
+Free and open source under GPL 3.0. Works on Android 6.0 and newer.
