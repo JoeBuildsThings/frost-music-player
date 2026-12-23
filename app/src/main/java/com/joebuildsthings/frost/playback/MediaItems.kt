@@ -46,3 +46,18 @@ fun MediaItem.albumIdOrZero(): Long {
     mediaMetadata.extras?.getLong(FrostSession.EXTRA_ALBUM_ID, 0L)?.let { if (it > 0L) return it }
     return mediaMetadata.artworkUri?.lastPathSegment?.toLongOrNull() ?: 0L
 }
+
+/** Marks a song so the service plays it next even when shuffle is on. */
+fun MediaItem.asPlayNext(): MediaItem = buildUpon()
+    .setRequestMetadata(
+        requestMetadata.buildUpon()
+            .setExtras(Bundle().apply { putBoolean(FrostSession.EXTRA_PLAY_NEXT, true) })
+            .build()
+    )
+    .build()
+
+internal fun MediaItem.isPlayNext(): Boolean =
+    requestMetadata.extras?.getBoolean(FrostSession.EXTRA_PLAY_NEXT, false) == true
+
+internal fun MediaItem.withoutPlayNext(): MediaItem =
+    if (isPlayNext()) buildUpon().setRequestMetadata(MediaItem.RequestMetadata.EMPTY).build() else this

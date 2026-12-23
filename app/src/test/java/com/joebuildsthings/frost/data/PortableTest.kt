@@ -128,4 +128,12 @@ class PortableTest {
         )
         assertEquals(listOf(1L, 2L, 3L), M3u.match(entries, lib, paths))
     }
+
+    @Test
+    fun oldBackupsFindSongsNamedFromTheirFile() {
+        val m = TrackMatcher(listOf(track(1, "Eternity", "Alex Warren"), track(2, "Hello", "Lionel Richie")))
+        assertEquals(1L, m.find("Alex Warren \u2013 Eternity", UNKNOWN_ARTIST, null, 200)?.id)
+        assertNull(m.find("Adele - Hello", UNKNOWN_ARTIST, null, 200))
+        assertNull(m.find("Alex Warren - Eternity", "Someone", null, 200))
+    }
 }

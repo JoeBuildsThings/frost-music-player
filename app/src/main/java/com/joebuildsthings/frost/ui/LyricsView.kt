@@ -22,50 +22,57 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.joebuildsthings.frost.FrostViewModel
 import com.joebuildsthings.frost.LyricsState
 import com.joebuildsthings.frost.data.Track
-import com.joebuildsthings.frost.lyrics.LyricLine
 import com.joebuildsthings.frost.lyrics.Lrc
+import com.joebuildsthings.frost.lyrics.LyricLine
+import com.joebuildsthings.frost.lyrics.LyricsOrigin
+import com.joebuildsthings.frost.ui.theme.FrostType
 import com.joebuildsthings.frost.ui.theme.Ink
 import com.joebuildsthings.frost.ui.theme.InkMuted
-import kotlin.math.abs
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
-/** After the user scrolls the lyrics by hand, follow the song again after this long. */
+/** After the listener scrolls the lyrics by hand, follow the song again after this long. */
 private const val BROWSE_HOLD_MS = 3_500L
 
+/** How far the lines around the current one step back. Large bold text stays above 3:1 on every theme. */
+internal const val QUIET_LINE = 0.6f
+
 /**
- * Lyrics for the song playing. Timed lyrics follow the music: the line being sung is sharp
- * and bright, lines ahead sit softly blurred and lines already sung dim. Tapping a line plays
- * from it. Scrolling by hand clears the blur so the whole song can be read.
+ * Lyrics for the song playing. Timed lyrics follow the music with the current line bright and
+ * the rest quieter; tapping a line plays from it.
  */
 @Composable
 fun LyricsPanel(vm: FrostViewModel, track: Track?, modifier: Modifier = Modifier) {
@@ -73,174 +80,147 @@ fun LyricsPanel(vm: FrostViewModel, track: Track?, modifier: Modifier = Modifier
 
     AnimatedContent(
         targetState = vm.lyrics,
-        transitionSpec = { fadeIn(tween(320)) togetherWith fadeOut(tween(200)) },
-        contentKey = { it::class },
+        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) },
         label = "lyrics",
         modifier = modifier.fillMaxSize()
     ) { state ->
         when (state) {
-            LyricsState.Idle -> LyricsNote("Nothing playing", null, null)
+            LyricsState.Idle -> LyricsNote("No lyrics yet", "Play a song and its lyrics show up here.")
             LyricsState.Loading -> LyricsLoading()
             is LyricsState.Ready -> {
                 val lyrics = state.lyrics
                 when {
-                    lyrics.isSynced -> SyncedLyrics(vm, lyrics.synced)
-                    lyrics.plain.isNotEmpty() -> PlainLyrics(lyrics.plain)
-                    else -> LyricsNote("Instrumental", null, null)
+                    lyrics.isSynced -> SyncedLyrics(vm, lyrics.synced, lyrics.origin)
+                    lyrics.plain.isNotEmpty() -> PlainLyrics(lyrics.plain, lyrics.origin)
+                    else -> LyricsNote("No words in this one", "This song is instrumental.")
                 }
             }
-            LyricsState.Missing -> LyricsNote("No lyrics found", "Search again") { vm.loadLyrics(track, force = true) }
-            LyricsState.Offline -> LyricsNote("Lyrics unavailable offline", "Try again") { vm.loadLyrics(track, force = true) }
-            LyricsState.Disabled -> LyricsNote("Online lyrics are off", "Turn on") { vm.updateOnlineLyrics(true) }
+            LyricsState.Missing ->
+                LyricsNote("No lyrics found", "Nobody has added lyrics for this song yet.", "Search again") {
+                    vm.loadLyrics(track, force = true)
+                }
+            LyricsState.Offline ->
+                LyricsNote("Could not get the lyrics", "Check your connection.", "Try again") {
+                    vm.loadLyrics(track, force = true)
+                }
+            LyricsState.Disabled ->
+                LyricsNote("Online lyrics are off", "Frost can look up lyrics on the internet.", "Turn on") {
+                    vm.updateOnlineLyrics(true)
+                }
         }
     }
 }
 
 @Composable
-private fun SyncedLyrics(vm: FrostViewModel, lines: List<LyricLine>) {
+private fun SyncedLyrics(vm: FrostViewModel, lines: List<LyricLine>, origin: LyricsOrigin) {
     val listState = rememberLazyListState()
-    var position by remember { mutableLongStateOf(vm.positionMs()) }
-    var lastDrag by remember { mutableLongStateOf(0L) }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var active by remember(lines) { mutableIntStateOf(Lrc.activeIndex(lines, vm.positionMs())) }
+    var browsing by remember { mutableStateOf(false) }
     val reduceMotion = animationsOff()
+    val owner = LocalLifecycleOwner.current
 
-    LaunchedEffect(lines) {
-        while (true) {
-            position = vm.positionMs()
-            now = System.currentTimeMillis()
-            delay(if (vm.isPlaying) 80L else 400L)
+    LaunchedEffect(lines, owner) {
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                active = Lrc.activeIndex(lines, vm.positionMs())
+                delay(if (vm.isPlaying) 80L else 400L)
+            }
         }
     }
     LaunchedEffect(listState) {
-        listState.interactionSource.interactions.collect {
-            if (it is DragInteraction.Start || it is DragInteraction.Stop || it is DragInteraction.Cancel) {
-                lastDrag = System.currentTimeMillis()
+        listState.interactionSource.interactions.collectLatest {
+            if (it is DragInteraction.Start) browsing = true
+            if (it is DragInteraction.Stop || it is DragInteraction.Cancel) {
+                delay(BROWSE_HOLD_MS)
+                browsing = false
             }
         }
     }
 
-    val active = Lrc.activeIndex(lines, position)
-    val browsing = now - lastDrag < BROWSE_HOLD_MS
-
     // Jump straight to the right line when the view opens, then glide from line to line.
-    var placed by remember { mutableIntStateOf(-2) }
-    LaunchedEffect(active, browsing) {
+    var placed by remember(lines) { mutableStateOf(false) }
+    LaunchedEffect(lines, active, browsing) {
         if (browsing) return@LaunchedEffect
         val target = active.coerceAtLeast(0)
-        if (placed == -2 || reduceMotion) listState.scrollToItem(target) else listState.animateScrollToItem(target)
-        placed = target
+        if (placed && !reduceMotion) listState.animateScrollToItem(target) else listState.scrollToItem(target)
+        placed = true
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val topPad = maxHeight * 0.28f
-        val bottomPad = maxHeight * 0.62f
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(top = topPad, bottom = bottomPad),
+            contentPadding = PaddingValues(top = maxHeight * 0.3f, bottom = maxHeight * 0.6f),
             modifier = Modifier
                 .fillMaxSize()
                 .edgeFade()
         ) {
-            itemsIndexed(lines, key = { i, l -> "${l.timeMs}_$i" }) { index, line ->
-                LyricRow(
-                    text = line.text,
-                    distance = if (active < 0) index + 1 else index - active,
-                    browsing = browsing,
-                    reduceMotion = reduceMotion,
-                    onClick = {
-                        vm.seekTo(line.timeMs)
-                        lastDrag = 0L
-                    }
-                )
+            itemsIndexed(lines) { index, line ->
+                LyricRow(line.text, current = index == active) {
+                    vm.seekTo(line.timeMs)
+                    active = index
+                    browsing = false
+                }
             }
-            item(key = "source") { LyricsSource() }
+            item(key = "source") { LyricsSource(origin) }
         }
     }
 }
 
 @Composable
-private fun LyricRow(text: String, distance: Int, browsing: Boolean, reduceMotion: Boolean, onClick: () -> Unit) {
-    val current = distance == 0
-    val targetAlpha = when {
-        browsing -> if (current) 1f else 0.72f
-        current -> 1f
-        distance < 0 -> 0.42f
-        else -> (0.6f - 0.1f * (distance - 1)).coerceAtLeast(0.22f)
-    }
-    val targetBlur = if (browsing || current || reduceMotion) 0f else minOf(abs(distance), 4) * 1.4f
-    val spec = tween<Float>(if (reduceMotion) 0 else 450)
-    val alpha by animateFloatAsState(targetAlpha, spec, label = "lineAlpha")
-    val blur by animateFloatAsState(targetBlur, spec, label = "lineBlur")
-    val scale by animateFloatAsState(if (current) 1f else 0.94f, spec, label = "lineScale")
-
+private fun LyricRow(text: String, current: Boolean, onClick: () -> Unit) {
+    val strength by animateFloatAsState(if (current) 1f else QUIET_LINE, tween(220), label = "line")
+    val pause = text.isBlank()
     Text(
-        text = text.ifBlank { "• • •" },
+        text = if (pause) "\u266A" else text,
         color = Ink,
-        fontSize = 26.sp,
-        lineHeight = 34.sp,
-        fontWeight = FontWeight.Bold,
+        style = FrostType.lyric,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClickLabel = "Play from this line", onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 10.dp)
-            .graphicsLayer {
-                this.alpha = alpha
-                scaleX = scale
-                scaleY = scale
-                transformOrigin = TransformOrigin(0f, 0.5f)
+            .semantics {
+                selected = current
+                if (pause) contentDescription = "Music without words"
             }
-            .blur(blur.dp, BlurredEdgeTreatment.Unbounded)
+            .padding(vertical = 8.dp)
+            .graphicsLayer { alpha = strength }
     )
 }
 
 @Composable
-private fun PlainLyrics(lines: List<String>) {
+private fun PlainLyrics(lines: List<String>, origin: LyricsOrigin) {
     LazyColumn(
-        contentPadding = PaddingValues(top = 24.dp, bottom = 120.dp),
+        contentPadding = PaddingValues(vertical = 32.dp),
         modifier = Modifier
             .fillMaxSize()
             .edgeFade()
     ) {
-        item(key = "note") {
-            Text(
-                "Not synced",
-                color = InkMuted,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(bottom = 12.dp)
-            )
-        }
         itemsIndexed(lines) { _, line ->
             if (line.isEmpty()) {
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(20.dp))
             } else {
-                Text(
-                    line,
-                    color = Ink,
-                    fontSize = 22.sp,
-                    lineHeight = 30.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .entering(rememberEntrance())
-                        .padding(vertical = 4.dp)
-                )
+                Text(line, color = Ink, style = FrostType.section, modifier = Modifier.padding(vertical = 4.dp))
             }
         }
-        item(key = "source") { LyricsSource() }
+        item(key = "note") {
+            Text(
+                "These lyrics have no timing, so they do not follow the song.",
+                color = InkMuted,
+                style = FrostType.detail,
+                modifier = Modifier.padding(top = 28.dp)
+            )
+        }
+        item(key = "source") { LyricsSource(origin) }
     }
 }
 
 @Composable
-private fun LyricsSource() {
-    Text(
-        "Lyrics from LRCLIB",
-        color = InkMuted,
-        fontSize = 12.sp,
-        modifier = Modifier.padding(top = 28.dp)
-    )
+private fun LyricsSource(origin: LyricsOrigin) {
+    val text = if (origin == LyricsOrigin.FILE) "Lyrics from your music files" else "Lyrics from LRCLIB"
+    Text(text, color = InkMuted, style = FrostType.detail, modifier = Modifier.padding(top = 12.dp))
 }
 
-/** Placeholder lines with the frost sweep while lyrics load. */
+/** Placeholder lines while lyrics load. */
 @Composable
 private fun LyricsLoading() {
     val bar = frostSweepBrush()
@@ -248,17 +228,18 @@ private fun LyricsLoading() {
     Column(
         Modifier
             .fillMaxSize()
-            .padding(top = 48.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+            .clipToBounds()
+            .semantics { contentDescription = "Loading lyrics" }
+            .padding(top = 40.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         widths.forEachIndexed { i, w ->
             Box(
                 Modifier
-                    .entering(rememberEntrance())
                     .fillMaxWidth(w)
                     .height(22.dp)
-                    .graphicsLayer { alpha = 1f - i * 0.12f }
-                    .clip(RoundedCornerShape(11.dp))
+                    .graphicsLayer { alpha = 1f - i * 0.14f }
+                    .clip(RoundedCornerShape(8.dp))
                     .background(bar)
             )
         }
@@ -266,23 +247,26 @@ private fun LyricsLoading() {
 }
 
 @Composable
-private fun LyricsNote(title: String, action: String?, onAction: (() -> Unit)?) {
-    Column(
-        Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(
-            title,
-            color = Ink,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.semantics { heading() }
-        )
-        if (action != null && onAction != null) {
-            Spacer(Modifier.height(16.dp))
-            GhostButton(action, onAction)
+private fun LyricsNote(title: String, body: String, action: String? = null, onAction: () -> Unit = {}) {
+    val scroll = rememberScrollState()
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            // When it all fits, leave drags alone so the player can still be pulled down.
+            Modifier.verticalScroll(scroll, enabled = scroll.maxValue > 0),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                title,
+                color = Ink,
+                style = FrostType.sheet,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() }
+            )
+            Text(body, color = InkMuted, style = FrostType.body, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+            if (action != null) {
+                Spacer(Modifier.height(16.dp))
+                GhostButton(action, onAction)
+            }
         }
     }
 }

@@ -1,460 +1,228 @@
 package com.joebuildsthings.frost.ui
 
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.media3.common.Player
 import com.joebuildsthings.frost.FrostViewModel
-import com.joebuildsthings.frost.data.Track
-import com.joebuildsthings.frost.ui.theme.OnAccent
-import com.joebuildsthings.frost.ui.theme.Accent
-import com.joebuildsthings.frost.ui.theme.AccentTint
-import com.joebuildsthings.frost.ui.theme.GlassShadow
-import com.joebuildsthings.frost.ui.theme.Ink
-import com.joebuildsthings.frost.ui.theme.InkMuted
-import com.joebuildsthings.frost.ui.theme.PanelScrim
-import com.joebuildsthings.frost.ui.theme.panelHazeStyle
-import com.joebuildsthings.frost.ui.theme.dynamicGlow
-import com.joebuildsthings.frost.ui.theme.glassEdge
-import com.joebuildsthings.frost.ui.theme.glassFlat
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
-import kotlinx.coroutines.delay
+import com.joebuildsthings.frost.ui.player.Cover
+import com.joebuildsthings.frost.ui.player.CoverPager
+import com.joebuildsthings.frost.ui.player.Leaving
+import com.joebuildsthings.frost.ui.player.NextBar
+import com.joebuildsthings.frost.ui.player.NowPlayingTitle
+import com.joebuildsthings.frost.ui.player.RunningNotes
+import com.joebuildsthings.frost.ui.player.SeekBar
+import com.joebuildsthings.frost.ui.player.SpeedSheet
+import com.joebuildsthings.frost.ui.player.Transport
+import com.joebuildsthings.frost.ui.player.pullToClose
+import com.joebuildsthings.frost.ui.player.rememberPlayhead
+import com.joebuildsthings.frost.ui.theme.LocalFrost
+import com.joebuildsthings.frost.ui.theme.frostBackground
 
+private enum class Popup { More, Queue, Sleep, Speed, Artists }
+
+/** On a tablet the cover and controls stop growing here. */
+private val MaxCover = 520.dp
+private val MaxControls = 568.dp
+private val MaxBody = 960.dp
+
+/** The player: the whole cover, the song, and every control in reach of a thumb. */
 @Composable
-fun NowPlayingScreen(vm: FrostViewModel, glowColors: List<Color>?, onBack: () -> Unit) {
+internal fun NowPlayingScreen(vm: FrostViewModel, leaving: Leaving, onBack: () -> Unit, onOpen: (Overlay) -> Unit) {
     val track = vm.current
-    val context = LocalContext.current
-    // What fills the middle of the screen: the album art, the lyrics or the queue.
-    var mode by rememberSaveable { mutableIntStateOf(MODE_ART) }
-    var showSleep by remember { mutableStateOf(false) }
-    var position by remember { mutableLongStateOf(0L) }
-    var scrubbing by remember { mutableStateOf(false) }
-    var scrub by remember { mutableFloatStateOf(0f) }
-    val hazeState = rememberHazeState()
-    val panelShape = RoundedCornerShape(32.dp)
-    val artScale by animateFloatAsState(
-        targetValue = if (vm.playWhenReady) 1f else 0.92f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessLow),
-        label = "art"
-    )
+    var lyricsOpen by rememberSaveable { mutableStateOf(false) }
+    var popup by remember { mutableStateOf<Popup?>(null) }
+    val close = { leaving.once(onBack) }
+    val open: (Overlay) -> Unit = { page -> leaving.once { onOpen(page) } }
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            if (!scrubbing) position = vm.positionMs().coerceAtLeast(0L)
-            delay(if (vm.isPlaying) 300L else 900L)
-        }
+    val artists = remember(track?.artist, vm.artists) {
+        artistTargets(track?.artist.orEmpty()) { vm.artistNamed(it)?.name }
     }
 
-    LaunchedEffect(track?.id) {
-        scrubbing = false
-        scrub = 0f
-        position = vm.positionMs().coerceAtLeast(0L)
+    val stage: @Composable (Modifier, Dp) -> Unit = { modifier, sideGap ->
+        Stage(vm, lyricsOpen && track != null, sideGap, modifier)
     }
-
-    val duration = vm.durationMs().takeIf { it > 0L } ?: (track?.durationMs ?: 0L)
-    val fraction = when {
-        duration <= 0L -> 0f
-        scrubbing -> scrub
-        else -> (position.toFloat() / duration).coerceIn(0f, 1f)
-    }
-
-    Box(Modifier.fillMaxSize()) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .hazeSource(state = hazeState)
-                .dynamicGlow(glowColors)
-        ) {
-            if (track != null) {
-                ArtBackdrop(track.albumId, 720, Modifier.fillMaxSize())
+    val controls: @Composable ColumnScope.(Dp) -> Unit = { playSize ->
+        Controls(
+            vm = vm,
+            playSize = playSize,
+            lyricsOpen = lyricsOpen,
+            onLyrics = { lyricsOpen = !lyricsOpen },
+            onPopup = { popup = it },
+            onArtist = when (artists.size) {
+                0 -> null
+                1 -> ({ open(Overlay.Detail(DetailSource.Artist(artists.first()))) })
+                else -> ({ popup = Popup.Artists })
             }
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(PanelScrim)
-            )
-        }
-
-        Column(
-            Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 8.dp)
-        ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                IconCircle(Icons.Rounded.KeyboardArrowDown, "Close player", onBack)
-                Text("Now playing", color = InkMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconCircle(
-                        FrostIcons.Lyrics,
-                        if (mode == MODE_LYRICS) "Hide lyrics" else "Lyrics",
-                        { mode = if (mode == MODE_LYRICS) MODE_ART else MODE_LYRICS },
-                        active = mode == MODE_LYRICS
-                    )
-                    IconCircle(
-                        FrostIcons.QueueMusic,
-                        if (mode == MODE_QUEUE) "Hide queue" else "Queue",
-                        { mode = if (mode == MODE_QUEUE) MODE_ART else MODE_QUEUE },
-                        active = mode == MODE_QUEUE
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-
-            BoxWithConstraints(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                if (mode == MODE_QUEUE) {
-                    QueueList(vm)
-                } else if (mode == MODE_LYRICS) {
-                    val clock = remember(track?.id) { EntranceClock() }
-                    CompositionLocalProvider(LocalEntrance provides clock) {
-                        LyricsPanel(vm, track)
-                    }
-                } else if (track != null) {
-                    val side = minOf(maxWidth, maxHeight)
-                    Crossfade(
-                        targetState = track,
-                        animationSpec = tween(320),
-                        label = "album-art"
-                    ) { displayedTrack ->
-                        Art(
-                            displayedTrack.albumId,
-                            720,
-                            Modifier
-                                .size(side)
-                                .graphicsLayer {
-                                    scaleX = artScale
-                                    scaleY = artScale
-                                }
-                                .shadow(18.dp, RoundedCornerShape(32.dp), ambientColor = GlassShadow, spotColor = GlassShadow),
-                            32.dp,
-                            72.dp
-                        )
-                    }
-                } else {
-                    Text("Nothing is playing yet.", color = InkMuted, fontSize = 15.sp)
-                }
-            }
-
-            Spacer(Modifier.height(14.dp))
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(panelShape)
-                    .hazeEffect(state = hazeState, style = panelHazeStyle())
-                    .glassEdge(panelShape)
-                    .padding(horizontal = 20.dp, vertical = 16.dp)
-            ) {
-                Text(
-                    track?.title ?: "Nothing playing",
-                    color = Ink,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    track?.artist ?: "",
-                    color = InkMuted,
-                    fontSize = 14.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(4.dp))
-                Slider(
-                    value = fraction,
-                    enabled = track != null && duration > 0L,
-                    onValueChange = {
-                        scrubbing = true
-                        scrub = it
-                    },
-                    onValueChangeFinished = {
-                        vm.seekTo((scrub * duration).toLong())
-                        position = (scrub * duration).toLong()
-                        scrubbing = false
-                    },
-                    colors = SliderDefaults.colors(
-                        thumbColor = Accent,
-                        activeTrackColor = Accent,
-                        inactiveTrackColor = AccentTint
-                    )
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(
-                        formatDuration(if (scrubbing) (scrub * duration).toLong() else position),
-                        color = InkMuted,
-                        fontSize = 12.sp
-                    )
-                    Text(formatDuration(duration), color = InkMuted, fontSize = 12.sp)
-                }
-
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    IconCircle(FrostIcons.Shuffle, "Shuffle", { vm.toggleShuffle() }, active = vm.shuffle)
-                    IconButton(
-                        onClick = { vm.previous() },
-                        enabled = vm.current != null,
-                        modifier = Modifier.size(56.dp)
-                    ) {
-                        Icon(
-                            FrostIcons.SkipPrevious,
-                            contentDescription = "Previous song",
-                            tint = if (vm.current != null) Ink else InkMuted,
-                            modifier = Modifier.size(34.dp)
-                        )
-                    }
-                    val canStartPlayback = vm.current != null || vm.tracks.isNotEmpty()
-                    val playSource = remember { MutableInteractionSource() }
-                    Box(
-                        Modifier
-                            .pressScale(playSource)
-                            .size(72.dp)
-                            .clip(CircleShape)
-                            .background(if (canStartPlayback) Accent else AccentTint)
-                            .clickable(
-                                enabled = canStartPlayback,
-                                interactionSource = playSource,
-                                indication = LocalIndication.current
-                            ) { vm.togglePlay() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Crossfade(targetState = vm.playWhenReady, animationSpec = tween(180), label = "playpause") { playing ->
-                            Icon(
-                                if (playing) FrostIcons.Pause else FrostIcons.Play,
-                                contentDescription = if (playing) "Pause" else "Play",
-                                tint = if (canStartPlayback) OnAccent else InkMuted,
-                                modifier = Modifier.size(38.dp)
-                            )
-                        }
-                    }
-                    IconButton(
-                        onClick = { vm.next() },
-                        enabled = vm.current != null,
-                        modifier = Modifier.size(56.dp)
-                    ) {
-                        Icon(
-                            FrostIcons.SkipNext,
-                            contentDescription = "Next song",
-                            tint = if (vm.current != null) Ink else InkMuted,
-                            modifier = Modifier.size(34.dp)
-                        )
-                    }
-                    IconCircle(
-                        if (vm.repeatMode == Player.REPEAT_MODE_ONE) FrostIcons.RepeatOne else FrostIcons.Repeat,
-                        "Repeat",
-                        { vm.cycleRepeat() },
-                        active = vm.repeatMode != Player.REPEAT_MODE_OFF
-                    )
-                }
-
-                Spacer(Modifier.height(14.dp))
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    val favorite = track != null && track.id in vm.favorites
-                    IconCircle(
-                        if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        "Favorite",
-                        { if (track != null) vm.toggleFavorite(track.id) },
-                        active = favorite
-                    )
-                    SleepCircle(vm) { showSleep = true }
-                    TextCircle(speedLabel(vm.speed), { vm.cycleSpeed() }, active = vm.speed != 1f)
-                    IconCircle(
-                        Icons.Rounded.Share,
-                        "Share",
-                        { if (track != null) shareTrack(context, track) }
-                    )
-                }
-            }
-        }
+        )
+    }
+    val closeAction: @Composable () -> Unit = {
+        IconAction(FrostIcons.ChevronDown, "Close player", close, iconSize = 32.dp)
+    }
+    val moreAction: @Composable () -> Unit = {
+        IconAction(FrostIcons.More, "More options", { popup = Popup.More }, enabled = track != null)
     }
 
-    if (showSleep) {
-        GlassDialog(onDismiss = { showSleep = false }) {
-            DialogTitle("Sleep timer")
-            Spacer(Modifier.height(14.dp))
-            SleepChips(vm)
-            Spacer(Modifier.height(16.dp))
-            PrimaryButton("Done", { showSleep = false })
-        }
-    }
-}
-
-@Composable
-private fun SleepButton(vm: FrostViewModel, modifier: Modifier, onClick: () -> Unit) {
-    val end = vm.sleepEndsAt
-    if (vm.sleepEndOfTrack) {
-        GhostButton("After this song", onClick, modifier, FrostIcons.Timer)
-    } else if (end == 0L) {
-        GhostButton("Sleep timer", onClick, modifier, FrostIcons.Timer)
-    } else {
-        val now by produceState(System.currentTimeMillis(), end) {
-            while (true) {
-                value = System.currentTimeMillis()
-                delay(1000L)
-            }
-        }
-        val left = ((end - now) / 1000L).coerceAtLeast(0L)
-        GhostButton("%d:%02d left".format(left / 60L, left % 60L), onClick, modifier, FrostIcons.Timer)
-    }
-}
-
-private const val MODE_ART = 0
-private const val MODE_LYRICS = 1
-private const val MODE_QUEUE = 2
-
-@Composable
-private fun QueueList(vm: FrostViewModel) {
-    val state = rememberLazyListState(initialFirstVisibleItemIndex = (vm.queueIndex - 2).coerceAtLeast(0))
-    LaunchedEffect(vm.queueIndex, vm.queue.size) {
-        if (vm.queue.isNotEmpty()) {
-            val activeIndex = vm.queueIndex.coerceIn(0, vm.queue.lastIndex)
-            state.animateScrollToItem((activeIndex - 2).coerceAtLeast(0))
-        }
-    }
-    if (vm.queue.isEmpty()) {
-        Text("The queue is empty.", color = InkMuted, fontSize = 15.sp)
-    } else {
-        LazyColumn(
-            state = state,
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            itemsIndexed(vm.queue) { index, t ->
-                QueueRow(t, active = index == vm.queueIndex) { vm.jumpTo(index) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun QueueRow(track: Track, active: Boolean, onClick: () -> Unit) {
-    Row(
+    Box(
         Modifier
-            .fillMaxWidth()
-            .glassFlat(RoundedCornerShape(16.dp))
-            .background(if (active) AccentTint else Color.Transparent, RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .fillMaxSize()
+            .frostBackground(LocalFrost.current)
     ) {
-        Art(track.albumId, 96, Modifier.size(40.dp), 12.dp, 18.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                track.title,
-                color = if (active) Accent else Ink,
-                fontSize = 14.sp,
-                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                track.artist,
-                color = InkMuted,
-                fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+        BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .pullToClose(leaving, close)
+                .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (maxWidth > maxHeight * 1.1f) {
+                Row(
+                    Modifier
+                        .widthIn(max = 1080.dp)
+                        .fillMaxSize()
+                        .padding(horizontal = 4.dp)
+                ) {
+                    closeAction()
+                    stage(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        12.dp
+                    )
+                    Column(
+                        Modifier
+                            .weight(1.1f)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.SpaceEvenly,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        RunningNotes(vm, { popup = Popup.Sleep }, { popup = Popup.Speed })
+                        controls(72.dp)
+                    }
+                    moreAction()
+                }
+            } else {
+                // As wide as the phone allows, and no taller than it is wide: the room that is left
+                // goes between the controls and not around the cover.
+                val play = if (maxHeight < 620.dp) 64.dp else 76.dp
+                val square = minOf(maxWidth, MaxCover + 32.dp) - 16.dp
+                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        closeAction()
+                        RunningNotes(vm, { popup = Popup.Sleep }, { popup = Popup.Speed })
+                        moreAction()
+                    }
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .heightIn(max = MaxBody)
+                            .widthIn(max = MaxControls),
+                        verticalArrangement = Arrangement.SpaceEvenly,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        stage(
+                            Modifier
+                                .weight(1f, fill = false)
+                                .height(square)
+                                .fillMaxWidth(),
+                            16.dp
+                        )
+                        controls(play)
+                    }
+                }
+            }
+        }
+    }
+
+    when (popup) {
+        Popup.More -> if (track != null) {
+            CompositionLocalProvider(LocalOpen provides open) { TrackMenu(track, vm, { popup = null }, onSleep = { popup = Popup.Sleep }, onSpeed = { popup = Popup.Speed }) }
+        }
+        Popup.Queue -> QueueSheet(vm) { popup = null }
+        Popup.Sleep -> SleepSheet(vm) { popup = null }
+        Popup.Speed -> SpeedSheet(vm) { popup = null }
+        Popup.Artists -> CompositionLocalProvider(LocalOpen provides open) { ArtistSheet(artists) { popup = null } }
+        null -> Unit
+    }
+}
+
+/** Where the cover is, or the lyrics in its place. The controls below never move between the two. */
+@Composable
+private fun Stage(vm: FrostViewModel, lyrics: Boolean, sideGap: Dp, modifier: Modifier) {
+    Crossfade(lyrics, modifier, tween(220), label = "stage") { reading ->
+        when {
+            reading -> LyricsPanel(vm, vm.current, Modifier.padding(horizontal = sideGap))
+            vm.current == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Cover(
+                    null,
+                    Modifier
+                        .padding(horizontal = sideGap, vertical = 8.dp)
+                        .sizeIn(maxWidth = MaxCover, maxHeight = MaxCover)
+                        .aspectRatio(1f)
+                )
+            }
+            else -> CoverPager(vm, MaxCover, sideGap)
         }
     }
 }
 
-private fun speedLabel(s: Float): String =
-    if (s == s.toInt().toFloat()) "${s.toInt()}x" else "${s}x"
-
+/** The pieces under the cover. The column around them shares out the room between them. */
 @Composable
-private fun SleepCircle(vm: FrostViewModel, onClick: () -> Unit) {
-    val end = vm.sleepEndsAt
-    if (vm.sleepEndOfTrack) {
-        TextCircle("End", onClick, active = true)
-    } else if (end == 0L) {
-        IconCircle(FrostIcons.Timer, "Sleep timer", onClick)
-    } else {
-        val now by produceState(System.currentTimeMillis(), end) {
-            while (true) {
-                value = System.currentTimeMillis()
-                delay(1000L)
-            }
-        }
-        val left = ((end - now) / 1000L).coerceAtLeast(0L)
-        TextCircle("%d:%02d".format(left / 60L, left % 60L), onClick, active = true)
+private fun Controls(
+    vm: FrostViewModel,
+    playSize: Dp,
+    lyricsOpen: Boolean,
+    onLyrics: () -> Unit,
+    onPopup: (Popup) -> Unit,
+    onArtist: (() -> Unit)?
+) {
+    val track = vm.current
+    val head = rememberPlayhead(vm)
+    NowPlayingTitle(
+        track,
+        favorite = track != null && track.id in vm.favorites,
+        onArtist = onArtist,
+        onFavorite = { if (track != null) vm.toggleFavorite(track.id) }
+    )
+    // Tied to the song, so a finger still on the bar cannot carry over into the next one.
+    key(head) {
+        SeekBar(head, enabled = track != null, onSeek = { vm.seekTo(it) })
     }
+    Transport(vm, playSize)
+    NextBar(vm, lyricsOpen && track != null, onLyrics, { onPopup(Popup.Queue) })
 }

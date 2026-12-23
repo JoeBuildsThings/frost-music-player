@@ -96,7 +96,19 @@ android {
             }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // The app at release speed, for trying on a phone. It installs over "Frost Debug", because a
+        // debuggable build runs Compose without optimisation and says nothing about how smooth Frost is.
+        create("preview") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
     }
+
+    // Same name on the phone as the debug build it stands in for.
+    sourceSets.getByName("preview").res.srcDir("src/debug/res")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -138,7 +150,6 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics:1.9.4")
     implementation("androidx.compose.foundation:foundation:1.9.4")
     implementation("androidx.compose.material3:material3:1.4.0")
-    implementation("androidx.compose.material:material-icons-core:1.7.8")
     implementation("androidx.media3:media3-exoplayer:1.10.1")
     implementation("androidx.media3:media3-extractor:1.10.1")
     implementation("androidx.media3:media3-session:1.10.1")
