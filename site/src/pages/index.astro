@@ -1,74 +1,59 @@
 ---
 import QRCode from 'qrcode';
 import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
 import Base from '../layouts/Base.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import Phone from '../components/Phone.astro';
+import Logo from '../components/Logo.astro';
 import DownloadButton from '../components/DownloadButton.astro';
 import { latestRelease, REPO_URL } from '../lib/release';
-import shotFrost from '../assets/shots/frost-art.webp';
-import shotLyrics from '../assets/shots/night-lyrics.webp';
-import shotWalnut from '../assets/shots/walnut-art.webp';
-import tileFrost from '../assets/shots/tile-frost.webp';
-import tileNight from '../assets/shots/tile-night.webp';
-import tileWalnut from '../assets/shots/tile-walnut.webp';
-import tileMaple from '../assets/shots/tile-maple.webp';
-import tileLawn from '../assets/shots/tile-lawn.webp';
-import tilePitch from '../assets/shots/tile-pitch.webp';
+import { themes } from '../lib/themes';
 
 const release = await latestRelease();
 const site = Astro.site!;
 const qr = await QRCode.toString(site.href, { type: 'svg', margin: 0, color: { dark: '#0E1726', light: '#FFFFFF' } });
 
-// Themes ship in the first release after 0.8.0. Until then the section says so.
-const newer = (v: string | null, than: string) => {
-  if (!v) return false;
-  const a = v.split('.').map(Number), b = than.split('.').map(Number);
-  for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
-  return false;
-};
-const themesReleased = newer(release.version, '0.8.0');
+const swatches = import.meta.glob<{ default: ImageMetadata }>('../assets/swatches/*.webp', { eager: true });
 
-const themes = [
-  { name: 'Frost', img: tileFrost },
-  { name: 'Night', img: tileNight },
-  { name: 'Walnut', img: tileWalnut },
-  { name: 'Maple', img: tileMaple },
-  { name: 'Lawn', img: tileLawn },
-  { name: 'Pitch', img: tilePitch },
+// An invented song, so no writer's words are used.
+const lyrics = [
+  'The last boat hums across the bay',
+  'You wave until the pier is small',
+  'I kept the ticket from that day',
+  'I kept the salt, I kept it all',
+  'So leave one burning on the shore',
+  "I'm coming home the slow way round",
 ];
 
-const groups = [
-  {
-    title: 'Everywhere you play',
-    items: [
-      ['Android Auto', 'Browse songs, albums, artists and playlists on the car screen, or ask for an artist by voice.'],
-      ['Widgets', 'Two home screen sizes, plus lock screen, Bluetooth and headset controls.'],
-      ['Resume', 'Picks up where you stopped, even after the app is closed.'],
-    ],
-  },
-  {
-    title: 'How it sounds',
-    items: [
-      ['Even volume', 'ReplayGain levelling, a gentle fade between songs and an option to skip long silences.'],
-      ['Your sound', 'Equalizer, bass boost and speed control.'],
-      ['Sleep timer', 'Keeps counting after you close the app.'],
-    ],
-  },
-  {
-    title: 'Your library',
-    items: [
-      ['Opens fast', 'Your library loads from a saved copy instead of rescanning the phone on every launch.'],
-      ['Fix titles', 'Correct wrong song info inside Frost. Your audio files are never changed.'],
-      ['Backup', 'One file carries favourites, playlists, play counts and settings to a new phone.'],
-      ['M3U playlists', 'Save and load them, so playlists move between Frost and other players.'],
-    ],
-  },
+const screens = [
+  { screen: 'home', name: 'Home', alt: 'The Home page: a large cover with the last song and a pause button, the next cover beside it, then recently played songs.', text: 'Opens on the song you left, one tap from playing, with what comes next beside it.' },
+  { screen: 'queue', name: 'Queue', alt: 'The queue: a list of songs with handles to drag them.', text: 'Drag songs into order, swipe them out, or keep the lot as a playlist. On shuffle, it shows what really plays next.' },
+  { screen: 'albums', name: 'Albums', alt: 'The Albums page: a grid of covers in two columns.', text: 'Or go in by song, artist, genre, folder or playlist.' },
+  { screen: 'equalizer', name: 'Equalizer', alt: 'The equalizer: five sliders joined by a curve, with a bass boost below.', text: 'Plus bass boost, even volume from song to song and a gentle fade between them.' },
+];
+
+const more = [
+  ['Android Auto', 'Your songs, albums, artists and playlists on the car screen.'],
+  ['Widgets', 'Two sizes for the home screen, and controls on the lock screen.'],
+  ['Picks up where you stopped', 'Even after the app is closed.'],
+  ['Speakers and headphones', 'Choose where to play without leaving the song.'],
+  ['Sleep timer', 'It keeps counting after you close the app.'],
+  ['Speed and silence', 'Play faster or slower, and skip the long quiet parts.'],
+  ['Wrong titles', 'Correct them in Frost. Your music files are never changed.'],
+  ['A new phone', 'One backup file carries favorites, playlists, play counts and settings.'],
+  ['Other players', 'M3U playlists save and load, so they move with you.'],
+  ['Many songs at once', 'Pick several to play, queue, favorite or add to a playlist.'],
+];
+
+const servers = [
+  { name: 'LRCLIB', rows: [['When', 'You open the lyrics of a song that has none of its own'], ['What it gets', 'Title, artist, album and length of that one song'], ['To stop it', 'Turn off Online lyrics in Settings']] },
+  { name: 'GitHub', rows: [['When', 'At most every 6 hours, and when you tap Update'], ['What it gets', 'Nothing about you or your music. It is asked which version is newest'], ['To stop it', 'It brings the fixes, so it stays on']] },
 ];
 
 const title = 'Frost Music Player: offline music for Android, with lyrics';
-const description = 'A free Android music player for the songs already on your phone. Synced lyrics, Android Auto and widgets, with no account, no ads and no tracking.';
+const description = 'A free Android music player for the songs already on your phone. Synced lyrics, six themes, Android Auto and widgets, with no account, no ads and no tracking.';
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -93,155 +78,133 @@ const jsonLd = {
   <Header current="home" />
   <main id="main">
 
-    <section class="mx-auto grid max-w-[1200px] items-center gap-12 px-4 pb-24 pt-8 sm:px-8 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:pt-16" aria-labelledby="hero-title">
-      <div>
-        <h1 id="hero-title" class="text-[clamp(3.25rem,8.5vw,6.5rem)] leading-[0.95] tracking-[-0.01em]">
-          Frost plays the music already <span class="seek" style="--played: 58%">on your phone<span class="thumb"></span></span>.
-        </h1>
-        <p class="mt-6 max-w-[34ch] text-lead text-text-muted">
-          Synced lyrics, Android Auto and home screen widgets{release.sizeLabel ? `, in a ${release.sizeLabel} app` : ''}. No account, no ads, no tracking.
-        </p>
-        <div class="mt-8 flex flex-wrap items-end gap-x-8 gap-y-4">
-          <DownloadButton release={release} id="download" />
-          <a class="link mb-1 inline-flex min-h-11 items-center" href="#install">How to install</a>
+    <section class="wrap" aria-labelledby="hero-title">
+      <h1 id="hero-title" class="pt-6 text-[clamp(3.25rem,16.4vw,9rem)] leading-[0.92] tracking-[-0.035em] md:pt-8 md:text-[min(10.9vw,8.9rem)] md:whitespace-nowrap">Play what you own</h1>
+      <div class="mt-6 grid gap-10 lg:mt-10 lg:grid-cols-[minmax(0,1fr)_300px_minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_330px_minmax(0,1fr)] xl:gap-14">
+        <div>
+          <p class="max-w-[34ch] text-lead">Frost is a free music player for the songs already on your Android phone. No account, no ads, no tracking.</p>
+          <div class="mt-7" data-get><DownloadButton release={release} /></div>
         </div>
-      </div>
-      <div class="flex justify-center md:justify-end">
-        <Phone src={shotFrost} alt="Frost's Now Playing screen: large album art over a pale blue background, with the song title, a seek bar and round playback buttons on a frosted panel." eager />
-      </div>
-    </section>
-
-    <section class="bg-surface" aria-labelledby="lyrics-title">
-      <div class="mx-auto grid max-w-[1200px] items-center gap-12 px-4 py-24 sm:px-8 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div class="order-2 flex justify-center md:order-1 md:justify-start">
-          <Phone src={shotLyrics} alt="Frost's lyrics view in the Night theme. The line being sung is sharp and bright, the lines around it are softly blurred." />
-        </div>
-        <div class="order-1 md:order-2">
-          <h2 id="lyrics-title" class="text-[clamp(2.5rem,5.5vw,4rem)] leading-none">Lyrics that keep time</h2>
-          <p class="mt-6 max-w-[46ch] text-lead">Lines scroll with the song. The one being sung stays sharp and the rest soften. Tap any line to jump there.</p>
-          <p class="mt-4 max-w-[52ch] text-text-muted">Lyrics come from LRCLIB the first time you open a song, then they are saved on your phone and work offline.</p>
+        <form class="lg:order-last lg:justify-self-end" autocomplete="off">
+          <fieldset>
+            <legend class="font-bold">Pick a look for this page</legend>
+            <div class="mt-4 grid max-w-md grid-cols-6 gap-2 text-meta lg:mt-5 lg:grid-cols-1 lg:gap-4 lg:text-base">
+              {themes.map((t, i) => (
+                <label class="look">
+                  <input class="sr-only" type="radio" name="look" value={t.id} checked={i === 0} />
+                  <Image src={swatches[`../assets/swatches/${t.id}.webp`].default} alt="" width={56} height={56} densities={[1, 2]} loading="eager" />
+                  <span class="look-name">{t.name}</span>
+                  <span class="look-note text-meta text-muted">{t.note}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </form>
+        <div class="mx-auto w-full max-w-[330px]">
+          <Phone screen="player" eager sizes="330px" alt="A song playing in Frost: its whole cover, title, seek bar and controls, with the next song at the bottom." />
         </div>
       </div>
     </section>
 
-    <section class="mx-auto grid max-w-[1200px] items-center gap-12 px-4 py-24 sm:px-8 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]" aria-labelledby="themes-title">
+    <section class="wrap grid gap-10 pt-32 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-14 lg:pt-44" aria-labelledby="lyrics-title" data-lyrics>
       <div>
-        <h2 id="themes-title" class="text-[clamp(2.5rem,5.5vw,4rem)] leading-none">Six surfaces to play on</h2>
-        <p class="mt-6 max-w-[48ch] text-lead">Frost and Night are glass over colour. Walnut and Maple are wood, Lawn is a fresh cut and Pitch comes with the chalk lines.</p>
-        <p class="mt-4 max-w-[52ch] text-text-muted">
-          Each texture is drawn by the app itself, so the themes add almost nothing to the download.
-          {!themesReleased && ' Wood, grass and pitch arrive in the next update.'}
-        </p>
-        <ul class="mt-8 grid max-w-[480px] grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-6 sm:gap-x-3">
-          {themes.map((t) => (
-            <li class="flex flex-col items-center gap-2">
-              <Image src={t.img} alt="" width={72} height={72} widths={[72, 144]} sizes="72px" class="size-[72px] rounded-md" />
-              <span class="text-meta">{t.name}</span>
-            </li>
-          ))}
+        <h2 id="lyrics-title" class="text-h2">Lyrics that keep time</h2>
+        <p class="mt-5 max-w-[38ch] text-lead">The line being sung stays sharp. Tap any other to jump there. Go on, these ones work.</p>
+        <p class="mt-4 max-w-[42ch] text-muted">Frost reads the lyrics in your music files first. Songs without any are looked up on LRCLIB once, then kept on your phone.</p>
+      </div>
+      <div>
+        <div class="flex items-center gap-5">
+          <button type="button" data-play aria-label="Play the lyrics" class="group grid size-16 shrink-0 place-items-center rounded-full bg-accent text-on-accent transition-transform duration-150 active:scale-95">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path class="[.playing_&]:hidden" d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.4-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z" />
+              <path class="hidden [.playing_&]:block" d="M7.5 5h2A1.5 1.5 0 0 1 11 6.5v11A1.5 1.5 0 0 1 9.5 19h-2A1.5 1.5 0 0 1 6 17.5v-11A1.5 1.5 0 0 1 7.5 5zm7 0h2A1.5 1.5 0 0 1 18 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-2a1.5 1.5 0 0 1-1.5-1.5v-11A1.5 1.5 0 0 1 14.5 5z" />
+            </svg>
+          </button>
+          <div class="grow">
+            <div class="h-1.5 overflow-hidden rounded-full bg-line"><div data-played class="h-full origin-left bg-accent" style="transform:scaleX(.3333)"></div></div>
+            <p class="mt-2 text-meta text-muted">Harbour Lights, a song made up for this page. There is no sound.</p>
+          </div>
+        </div>
+        <ul class="mt-7">
+          {lyrics.map((line, i) => <li><button type="button" class="line" aria-current={i === 2 ? 'true' : undefined}>{line}</button></li>)}
         </ul>
       </div>
-      <div class="flex justify-center md:justify-end">
-        <Phone src={shotWalnut} alt="Frost in the Walnut theme: the same frosted controls resting on dark wood grain, with a brass play button." />
-      </div>
     </section>
 
-    <section class="bg-surface" aria-labelledby="more-title">
-      <div class="mx-auto max-w-[1200px] px-4 py-24 sm:px-8">
-        <h2 id="more-title" class="max-w-[20ch] text-[clamp(2.5rem,5.5vw,4rem)] leading-none">In the car, on the lock screen, on your next phone</h2>
-        <div class="mt-12 grid gap-12 md:grid-cols-3 md:gap-8">
-          {groups.map((g) => (
-            <div>
-              <h3 class="text-h3 leading-tight">{g.title}</h3>
-              <dl class="mt-4 space-y-4">
-                {g.items.map(([term, text]) => (
-                  <div>
-                    <dt class="text-text">{term}</dt>
-                    <dd class="text-text-muted">{text}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          ))}
-        </div>
-      </div>
+    <section class="pt-32 lg:pt-44" aria-labelledby="screens-title">
+      <h2 id="screens-title" class="wrap text-h2">Your songs, front and center</h2>
+      <ul class="shelf mt-8" tabindex="0" aria-label="Screens of the app">
+        {screens.map((s) => (
+          <li>
+            <Phone screen={s.screen} alt={s.alt} sizes="(min-width: 640px) 330px, 70vw" />
+            <h3 class="mt-5 text-h3">{s.name}</h3>
+            <p class="mt-1 text-muted">{s.text}</p>
+          </li>
+        ))}
+      </ul>
     </section>
 
-    <section class="on-night bg-night text-night-text" aria-labelledby="privacy-title">
-      <div class="mx-auto max-w-[1200px] px-4 py-24 sm:px-8">
-        <h2 id="privacy-title" class="max-w-[18ch] text-[clamp(2.5rem,5.5vw,4rem)] leading-none">
-          Frost talks to <span class="seek" style="--played: 100%">two servers<span class="thumb"></span></span>. This is all it sends.
-        </h2>
-        <table class="mt-12 w-full max-w-[1000px] border-collapse text-left">
-          <caption class="sr-only">Every network request Frost makes</caption>
-          <thead class="hidden text-meta text-night-muted md:table-header-group">
-            <tr>
-              <th scope="col" class="py-3 pr-6 font-normal">Server</th>
-              <th scope="col" class="py-3 pr-6 font-normal">When</th>
-              <th scope="col" class="py-3 pr-6 font-normal">What leaves your phone</th>
-              <th scope="col" class="py-3 font-normal">To stop it</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr class="block border-t border-night-line py-6 md:table-row md:py-0">
-              <th scope="row" class="block pb-2 font-display text-h3 md:table-cell md:py-6 md:pr-6 md:align-top">LRCLIB</th>
-              <td class="block py-1 md:table-cell md:py-6 md:pr-6 md:align-top"><span class="text-meta text-night-muted md:hidden">When: </span>You open the lyrics view</td>
-              <td class="block py-1 md:table-cell md:py-6 md:pr-6 md:align-top"><span class="text-meta text-night-muted md:hidden">Sends: </span>Title, artist, album and length of that one song</td>
-              <td class="block py-1 md:table-cell md:py-6 md:align-top"><span class="text-meta text-night-muted md:hidden">To stop it: </span>Turn off Online lyrics in Settings</td>
-            </tr>
-            <tr class="block border-y border-night-line py-6 md:table-row md:py-0">
-              <th scope="row" class="block pb-2 font-display text-h3 md:table-cell md:py-6 md:pr-6 md:align-top">GitHub</th>
-              <td class="block py-1 md:table-cell md:py-6 md:pr-6 md:align-top"><span class="text-meta text-night-muted md:hidden">When: </span>At most every 6 hours, and when you tap Update</td>
-              <td class="block py-1 md:table-cell md:py-6 md:pr-6 md:align-top"><span class="text-meta text-night-muted md:hidden">Sends: </span>Nothing about you or your library. It asks which version is newest.</td>
-              <td class="block py-1 md:table-cell md:py-6 md:align-top"><span class="text-meta text-night-muted md:hidden">To stop it: </span>Keeps fixes coming, so it stays on</td>
-            </tr>
-          </tbody>
-        </table>
-        <p class="mt-8 max-w-[60ch] text-lead">No account, no ads, no analytics. Your music, playlists and listening history never leave your phone.</p>
-        <p class="mt-4 text-night-muted">Like any web request, both servers can see your IP address. <a class="link text-night-text" href="/privacy">Read the privacy policy</a></p>
-      </div>
+    <section class="wrap pt-28 lg:pt-36" aria-labelledby="more-title">
+      <h2 id="more-title" class="text-h2">What else it does</h2>
+      <dl class="mt-8 grid md:grid-cols-2 md:gap-x-14">
+        {more.map(([term, text]) => (
+          <div class="border-t border-line py-4">
+            <dt class="text-lead font-bold">{term}</dt>
+            <dd class="text-muted">{text}</dd>
+          </div>
+        ))}
+      </dl>
     </section>
 
-    <section id="install" class="mx-auto grid max-w-[1200px] gap-12 px-4 py-24 sm:px-8 md:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]" aria-labelledby="install-title">
+    <section class="wrap pt-28 lg:pt-36" aria-labelledby="privacy-title">
+      <h2 id="privacy-title" class="max-w-[16ch] text-h2">Frost talks to two servers. Here is all of it.</h2>
+      <div class="glass mt-10 grid gap-10 rounded-[1.75rem] p-6 sm:p-10 md:grid-cols-2 md:gap-14">
+        {servers.map((s) => (
+          <div>
+            <h3 class="font-display text-[1.75rem] leading-tight">{s.name}</h3>
+            <dl class="mt-4 grid gap-4">
+              {s.rows.map(([term, text]) => <div><dt class="text-meta font-bold">{term}</dt><dd>{text}</dd></div>)}
+            </dl>
+          </div>
+        ))}
+      </div>
+      <p class="mt-6 max-w-[62ch] text-muted">Like any web request, both can see your IP address. Your music, playlists and history never leave your phone. <a class="link text-ink" href="/privacy">Read the privacy policy</a></p>
+    </section>
+
+    <section id="install" class="wrap grid gap-12 py-28 md:grid-cols-[1fr_auto] lg:py-36" aria-labelledby="install-title">
       <div>
-        <h2 id="install-title" class="text-[clamp(2.5rem,5.5vw,4rem)] leading-none">Install in three steps</h2>
-        <ol class="mt-8 max-w-[60ch] space-y-6">
-          <li class="grid grid-cols-[3rem_1fr] items-baseline">
-            <span class="font-display text-h3" aria-hidden="true">1</span>
-            <p>Tap <a class="link" href={release.apkUrl}>Download for Android</a>. The file comes straight from GitHub Releases.</p>
-          </li>
-          <li class="grid grid-cols-[3rem_1fr] items-baseline">
-            <span class="font-display text-h3" aria-hidden="true">2</span>
-            <p>When Android asks, allow installs from your browser or file manager.</p>
-          </li>
-          <li class="grid grid-cols-[3rem_1fr] items-baseline">
-            <span class="font-display text-h3" aria-hidden="true">3</span>
-            <p>Open Frost and allow access to your music.</p>
-          </li>
+        <h2 id="install-title" class="text-h2">Put it on your phone</h2>
+        <ol class="mt-7 grid max-w-[58ch] list-decimal gap-3 pl-6 text-lead marker:font-bold">
+          <li class="pl-2">Download Frost. The file comes straight from GitHub.</li>
+          <li class="pl-2">When Android asks, allow installs from your browser.</li>
+          <li class="pl-2">Open Frost and let it see your music.</li>
         </ol>
-        <p class="mt-8 max-w-[60ch] text-text-muted">New versions are offered inside the app. Every release is signed with the same key, so each one installs over the last.</p>
-        <div class="mt-8"><DownloadButton release={release} /></div>
+        <div class="mt-9" data-get><DownloadButton release={release} /></div>
+        <p class="mt-6 max-w-[58ch] text-muted">Updates are offered inside the app, all signed with the same key. Every line of the code is <a class="link text-ink" href={REPO_URL}>public on GitHub</a>.</p>
         {release.sha256 && (
-          <p class="mt-6 max-w-[60ch] text-meta text-text-muted">
-            SHA-256 of the {release.version} APK, to check your download:
-            <code class="mt-1 block break-all tabular-nums text-text">{release.sha256}</code>
-          </p>
+          <details class="mt-4 max-w-[58ch] text-muted">
+            <summary class="flex min-h-11 cursor-pointer items-center underline underline-offset-4">Check your download</summary>
+            <p>SHA-256 of version {release.version}: <code class="block break-all text-ink">{release.sha256}</code></p>
+          </details>
         )}
       </div>
-      <aside class="hidden self-start md:block" aria-label="Open on your phone">
-        <div class="inline-block rounded-lg bg-surface p-6">
-          <div class="size-[160px]" set:html={qr} />
-          <p class="mt-4 max-w-[20ch] text-meta text-text-muted">On a computer? Scan this to open the page on your phone.</p>
-        </div>
+      <aside class="hidden self-end lg:block" aria-label="Open on your phone">
+        <div class="size-[196px] rounded-3xl bg-white p-6" set:html={qr} />
+        <p class="mt-4 max-w-[22ch] text-meta text-muted">On a computer? Scan this with your phone.</p>
       </aside>
-    </section>
-
-    <section class="mx-auto max-w-[1200px] px-4 pb-24 sm:px-8" aria-labelledby="source-title">
-      <h2 id="source-title" class="text-[clamp(2.5rem,5.5vw,4rem)] leading-none">Free, and every line is public</h2>
-      <p class="mt-6 max-w-[56ch] text-lead">Frost is free software under the GNU GPL 3.0. Read the code, build it yourself or send a fix.</p>
-      <p class="mt-6"><a class="link inline-flex min-h-11 items-center text-lead" href={REPO_URL}>Frost on GitHub</a></p>
     </section>
 
   </main>
   <Footer />
+  <aside class="dock glass flex items-center gap-3 rounded-[1.25rem] p-2 pl-3" aria-label="Download" inert>
+    <Logo size={40} />
+    <p class="min-w-0 grow truncate leading-tight"><b class="block">Frost</b><span class="text-meta">Free{release.sizeLabel ? `, ${release.sizeLabel}` : ''}</span></p>
+    <a href={release.apkUrl} class="button !min-h-12 !px-6">Download</a>
+  </aside>
+  <noscript><style>form, [data-play] { display: none !important; }</style></noscript>
 </Base>
+<script>
+  import '../scripts/looks';
+  import '../scripts/lyrics';
+  import '../scripts/dock';
+</script>

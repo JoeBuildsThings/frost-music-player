@@ -1,24 +1,14 @@
 ---
-import Logo from './Logo.astro';
 import { REPO_URL, RELEASES_URL } from '../lib/release';
+const links = [['Privacy', '/privacy'], ['All releases', RELEASES_URL], ['Source code', REPO_URL], ['Report a problem', `${REPO_URL}/issues`]];
 ---
-<footer class="bg-night text-night-text on-night">
-  <div class="mx-auto grid max-w-[1200px] gap-8 px-4 py-16 sm:grid-cols-[1fr_auto] sm:px-8">
-    <div class="flex items-start gap-4">
-      <Logo size={40} />
-      <div>
-        <p class="font-display text-h3 leading-none">Frost Music Player</p>
-        <p class="mt-2 max-w-[42ch] text-night-muted">Made by <a class="link text-night-text" href="https://github.com/JoeBuildsThings">JoeBuildsThings</a>. Free software under the GNU GPL 3.0.</p>
-      </div>
-    </div>
+<footer class="wrap pb-28">
+  <div class="grid gap-6 border-t border-line pt-8 md:grid-cols-[1fr_auto]">
+    <p class="max-w-[48ch] text-muted">Made by <a class="link text-ink" href="https://github.com/JoeBuildsThings">JoeBuildsThings</a>. Free software under the GNU GPL 3.0. © 2026 Adebiyi Joseph Ayomide</p>
     <nav aria-label="Footer">
-      <ul class="grid grid-cols-2 gap-x-8 gap-y-1">
-        <li><a class="link inline-flex min-h-11 items-center" href="/privacy">Privacy</a></li>
-        <li><a class="link inline-flex min-h-11 items-center" href={RELEASES_URL}>All releases</a></li>
-        <li><a class="link inline-flex min-h-11 items-center" href={REPO_URL}>Source code</a></li>
-        <li><a class="link inline-flex min-h-11 items-center" href={`${REPO_URL}/issues`}>Report a problem</a></li>
+      <ul class="flex flex-wrap gap-x-6">
+        {links.map(([name, href]) => <li><a class="link inline-flex min-h-11 items-center" href={href}>{name}</a></li>)}
       </ul>
     </nav>
-    <p class="text-meta text-night-muted sm:col-span-2">© 2026 Adebiyi Joseph Ayomide</p>
   </div>
 </footer>

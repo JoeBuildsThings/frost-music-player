@@ -14,5 +14,6 @@ export default defineConfig({
   trailingSlash: 'never',
   build: { format: 'file', inlineStylesheets: 'always' },
   integrations: [sitemap()],
-  vite: { plugins: [tailwindcss()] },
+  // Scripts stay files of their own: the Content Security Policy allows none inside the page.
+  vite: { plugins: [tailwindcss()], build: { assetsInlineLimit: 0 } },
 });
