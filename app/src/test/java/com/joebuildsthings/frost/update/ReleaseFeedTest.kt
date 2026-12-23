@@ -4,6 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.IOException
 
 class ReleaseFeedTest {
 
@@ -41,5 +43,25 @@ class ReleaseFeedTest {
         assertTrue(ReleaseFeed.isTrustedDownload("$dl/v1/Frost.apk", repo))
         assertFalse(ReleaseFeed.isTrustedDownload("https://github.com/someone/else/releases/download/v1/x.apk", repo))
         assertFalse(ReleaseFeed.isTrustedDownload("http://github.com/$repo/releases/download/v1/x.apk", repo))
+        assertFalse(ReleaseFeed.isTrustedDownload("$dl/../../someone/else/releases/download/v1/x.apk", repo))
+        assertFalse(ReleaseFeed.isTrustedDownload("$dl/v1/Frost.apk?redirect=evil", repo))
+        assertFalse(ReleaseFeed.isTrustedDownload("$dl/v1/Frost.apk#frag", repo))
+        assertFalse(ReleaseFeed.isTrustedDownload("https://alice@github.com/$repo/releases/download/v1/x.apk", repo))
+        assertFalse(ReleaseFeed.isTrustedDownload("https://github.com:443/$repo/releases/download/v1/x.apk", repo))
+        assertFalse(ReleaseFeed.isTrustedDownload("$dl/v1/%2e%2e/x.apk", repo))
+    }
+
+    @Test
+    fun pageUrlMustMatchRepositoryReleases() {
+        assertTrue(ReleaseFeed.isTrustedPage("https://github.com/$repo/releases", repo))
+        assertTrue(ReleaseFeed.isTrustedPage("https://github.com/$repo/releases/tag/v0.8.1", repo))
+        assertFalse(ReleaseFeed.isTrustedPage("https://github.com/$repo/releases-fake/tag/v1", repo))
+        assertFalse(ReleaseFeed.isTrustedPage("https://github.com/$repo/releases?foo=bar", repo))
+    }
+
+    @Test(expected = IOException::class)
+    fun boundedReaderRejectsOversizedBody() {
+        val payload = ByteArray(100) { 'a'.code.toByte() }
+        ReleaseFeed.readBoundedUtf8(ByteArrayInputStream(payload), 64)
     }
 }

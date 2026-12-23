@@ -29,6 +29,7 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
 import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionCommands
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
@@ -48,7 +49,14 @@ private const val TAG = "FrostService"
 private const val SESSION_SAVE_INTERVAL_MS = 10_000L
 private const val MAX_SAVED_QUEUE_SIZE = 2000
 private const val MAX_ERROR_STREAK = 10
+internal const val MAX_SLEEP_MINUTES = 480
 private const val FADE_TICK_MS = 50L
+
+internal fun sanitizeSleepMinutes(minutes: Int): Int = when {
+    minutes == FrostSession.SLEEP_END_OF_TRACK -> minutes
+    minutes <= 0 -> 0
+    else -> minutes.coerceAtMost(MAX_SLEEP_MINUTES)
+}
 
 /** The library tree is rebuilt at most this often while a car screen browses it. */
 private const val TREE_MAX_AGE_MS = 30_000L
@@ -318,7 +326,6 @@ class PlaybackService : MediaLibraryService() {
         if (player.mediaItemCount == 0) return
         if (errorStreak >= MAX_ERROR_STREAK) {
             player.pause()
-            player.prepare()
             return
         }
         player.prepare()
@@ -356,14 +363,15 @@ class PlaybackService : MediaLibraryService() {
         sleepEndAtWall = 0L
         sleepEndAtElapsed = 0L
         sleepMinutes = 0
+        val cleanMinutes = sanitizeSleepMinutes(minutes)
         when {
-            minutes == FrostSession.SLEEP_END_OF_TRACK -> {
-                sleepMinutes = minutes
+            cleanMinutes == FrostSession.SLEEP_END_OF_TRACK -> {
+                sleepMinutes = cleanMinutes
                 exo?.pauseAtEndOfMediaItems = true
             }
-            minutes > 0 -> {
-                val ms = minutes * 60_000L
-                sleepMinutes = minutes
+            cleanMinutes > 0 -> {
+                val ms = cleanMinutes * 60_000L
+                sleepMinutes = cleanMinutes
                 sleepEndAtWall = System.currentTimeMillis() + ms
                 sleepEndAtElapsed = SystemClock.elapsedRealtime() + ms
                 rescheduleSleep()
@@ -517,8 +525,11 @@ class PlaybackService : MediaLibraryService() {
         return future
     }
 
+    private fun isOwnApp(controller: MediaSession.ControllerInfo): Boolean =
+        controller.isPackageNameVerified && controller.packageName == packageName
+
     private fun canBrowse(controller: MediaSession.ControllerInfo): Boolean =
-        controller.packageName == packageName ||
+        isOwnApp(controller) ||
             controller.isTrusted ||
             controller.packageName in BROWSE_ALLOWLIST
 
@@ -548,12 +559,13 @@ class PlaybackService : MediaLibraryService() {
         return MediaItem.Builder().setMediaId(id).setMediaMetadata(meta.build()).build()
     }
 
-    /** Turns any id a controller sends into a playable item with a URI the service built. */
+    private fun songId(item: MediaItem): Long? = LibraryTree.trackIdOf(item.mediaId)?.takeIf { it > 0L }
+
+    /** Turns an id a controller sends into a playable item. Nothing else the controller claims about it is used. */
     private fun resolve(item: MediaItem, data: TreeData?): MediaItem? {
-        val id = LibraryTree.trackIdOf(item.mediaId) ?: return null
+        val id = songId(item) ?: return null
         val known = data?.byId?.get(id)
-        return known?.toMediaItem(withUri = true)
-            ?: item.buildUpon().setMediaId(id.toString()).setUri(audioUriFor(id)).build()
+        return known?.toMediaItem(withUri = true) ?: bareMediaItem(id)
     }
 
     // ---------- lifecycle ----------
@@ -594,9 +606,20 @@ class PlaybackService : MediaLibraryService() {
             session: MediaSession,
             controller: MediaSession.ControllerInfo
         ): MediaSession.ConnectionResult {
+            // Any app can connect to an exported service. One that is not trusted may pause and skip,
+            // but not read the library or change the queue.
+            if (!canBrowse(controller)) {
+                val playerCommands = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
+                    .remove(Player.COMMAND_SET_MEDIA_ITEM)
+                    .remove(Player.COMMAND_CHANGE_MEDIA_ITEMS)
+                    .build()
+                return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                    .setAvailableSessionCommands(SessionCommands.EMPTY)
+                    .setAvailablePlayerCommands(playerCommands)
+                    .build()
+            }
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
-            // Any app can connect to an exported service, so Frost's own commands stay with Frost.
-            if (controller.packageName == packageName) {
+            if (isOwnApp(controller)) {
                 commands.add(FrostSession.SET_SLEEP).add(FrostSession.MOVE).add(FrostSession.CLEAR_UP_NEXT)
             }
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
@@ -610,6 +633,11 @@ class PlaybackService : MediaLibraryService() {
             customCommand: SessionCommand,
             args: Bundle
         ): ListenableFuture<SessionResult> {
+            if (!isOwnApp(controller)) {
+                return Futures.immediateFuture(
+                    SessionResult(SessionError(SessionError.ERROR_PERMISSION_DENIED, "Not allowed"))
+                )
+            }
             when (customCommand.customAction) {
                 FrostSession.ACTION_SET_SLEEP -> setSleep(args.getInt(FrostSession.ARG_MINUTES, 0))
                 FrostSession.ACTION_MOVE ->
@@ -721,10 +749,13 @@ class PlaybackService : MediaLibraryService() {
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>
         ): ListenableFuture<MutableList<MediaItem>> {
-            // The tree names songs, so only controllers that may browse get answers from it.
-            val needsTree = canBrowse(controller) && mediaItems.any { LibraryTree.containerOf(it.mediaId) != null }
-            if (!needsTree) {
-                return Futures.immediateFuture(mediaItems.mapNotNull { resolve(it, null) }.toMutableList())
+            if (!canBrowse(controller)) return Futures.immediateFuture(mutableListOf())
+            // Frost's own items are kept as sent: they carry corrected titles and the play next mark.
+            if (isOwnApp(controller) && mediaItems.none { LibraryTree.containerOf(it.mediaId) != null }) {
+                return Futures.immediateFuture(
+                    mediaItems.mapNotNull { item -> songId(item)?.let { item.buildUpon().setMediaId(it.toString()).setUri(audioUriFor(it)).build() } }
+                        .toMutableList()
+                )
             }
             return onIo {
                 val data = loadTree()
@@ -743,10 +774,13 @@ class PlaybackService : MediaLibraryService() {
             startIndex: Int,
             startPositionMs: Long
         ): ListenableFuture<MediaItemsWithStartPosition> {
+            if (!canBrowse(controller)) {
+                return Futures.immediateFailedFuture(SecurityException("Caller is not allowed to set media items"))
+            }
             val single = mediaItems.singleOrNull()
             // A voice request arrives as an item with only a search query.
             val query = single?.requestMetadata?.searchQuery
-            if (single != null && single.mediaId.isEmpty() && query != null && canBrowse(controller)) {
+            if (single != null && single.mediaId.isEmpty() && query != null) {
                 return onIo {
                     val data = loadTree()
                     val found = LibraryTree.search(query, data, limit = 200).mapNotNull { it.track }
@@ -756,7 +790,7 @@ class PlaybackService : MediaLibraryService() {
             }
             val container = single?.let { LibraryTree.containerOf(it.mediaId) }
             val trackId = single?.let { LibraryTree.trackIdOf(it.mediaId) }
-            if (single == null || container == null || trackId == null || !canBrowse(controller)) {
+            if (single == null || container == null || trackId == null) {
                 return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
             }
             return onIo {

@@ -3,6 +3,7 @@ package com.joebuildsthings.frost.data
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -50,6 +51,44 @@ class PortableTest {
     @Test(expected = IllegalArgumentException::class)
     fun rejectsOtherJson() {
         BackupCodec.decode("""{"hello":1}""", emptyList())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsZeroOrNegativeBackupVersion() {
+        BackupCodec.decode("""{"format":"frost.backup","version":0}""", emptyList())
+    }
+
+    @Test
+    fun clampsValuesAndSanitizesBackupSettings() {
+        val rawSettings = JSONObject()
+            .put("fade_ms", "4000")
+            .put("online_lyrics", 1)
+            .put("bass", 5000)
+            .put("replay_gain", 2)
+            .put("theme", "unknown")
+            .put("eq_levels", "not_numbers")
+            .put("dark_mode", true)
+        val clean = BackupCodec.sanitizeSettings(rawSettings)
+        assertFalse(clean.has("fade_ms"))
+        assertFalse(clean.has("online_lyrics"))
+        assertFalse(clean.has("bass"))
+        assertFalse(clean.has("theme"))
+        assertFalse(clean.has("eq_levels"))
+        assertEquals(2, clean.getInt("replay_gain"))
+        assertTrue(clean.getBoolean("dark_mode"))
+
+        val json = JSONObject()
+            .put("format", BackupCodec.FORMAT)
+            .put("version", BackupCodec.VERSION)
+            .put("minSeconds", 9999)
+            .put("sort", 99)
+            .put("settings", rawSettings)
+            .toString()
+        val restored = BackupCodec.decode(json, emptyList())
+        assertEquals(600, restored.minSeconds)
+        assertNull(restored.sortMode)
+        assertFalse(restored.settings!!.has("fade_ms"))
+        assertTrue(restored.settings!!.getBoolean("dark_mode"))
     }
 
     @Test
