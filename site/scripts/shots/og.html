@@ -1,28 +1,23 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Frost share image</title>
 <style>
-  @font-face { font-family: "BSD"; font-weight: 800; src: url("../../public/fonts/big-shoulders-display-800.woff2") format("woff2"); }
-  @font-face { font-family: "AHN"; font-weight: 400; src: url("../../public/fonts/atkinson-hyperlegible-next-400.woff2") format("woff2"); }
+  @font-face { font-family: "Anybody"; src: url("../../public/fonts/anybody.woff2") format("woff2"); }
+  @font-face { font-family: "Onest"; src: url("../../public/fonts/onest-400.woff2") format("woff2"); }
   html, body { margin: 0; }
-  #og { width: 1200px; height: 630px; background: #EEF4FC; color: #0E1726; position: relative; overflow: hidden; display: grid; grid-template-columns: 1fr 360px; align-items: center; padding: 0 72px; box-sizing: border-box; gap: 48px; }
-  .brand { display: flex; align-items: center; gap: 16px; font: 800 44px/1 BSD; }
-  h1 { font: 800 88px/0.92 BSD; margin: 28px 0 0; letter-spacing: -0.01em; }
-  p { font: 400 28px/1.35 AHN; color: #465468; margin: 24px 0 0; max-width: 24ch; }
-  .phone { align-self: start; margin-top: 64px; width: 330px; border-radius: 48px; background: #0B1220; padding: 11px; }
-  .phone img { display: block; width: 100%; border-radius: 38px; }
-  .seek { position: relative; display: inline-block; padding-bottom: 14px; }
-  .seek::before, .seek::after { content: ""; position: absolute; left: 0; bottom: 0; height: 7px; border-radius: 9px; }
-  .seek::before { right: 0; background: #B8C6D9; } .seek::after { width: 58%; background: #1A5FE0; }
-  .seek i { position: absolute; left: calc(58% - 3px); bottom: -9px; width: 7px; height: 26px; border-radius: 9px; background: #1A5FE0; }
+  #og { width: 1200px; height: 630px; position: relative; overflow: hidden; color: #0E1726; background: url("../../public/looks/grain.png"), url("../../public/looks/frost.webp") center / 100% 100%; }
+  .brand { position: absolute; left: 64px; top: 48px; display: flex; align-items: center; gap: 16px; font: 38px/1 Anybody; }
+  h1 { position: absolute; left: 60px; top: 142px; margin: 0; font: 124px/0.92 Anybody; letter-spacing: -0.035em; }
+  p { position: absolute; left: 64px; top: 402px; margin: 0; width: 460px; font: 30px/1.4 Onest; }
+  .phone { position: absolute; width: 260px; border-radius: 36px; background: #06080D; padding: 7px; box-sizing: border-box; box-shadow: 0 24px 50px -20px rgb(0 0 0 / .6); }
+  .phone img { display: block; width: 100%; border-radius: 30px; }
 </style></head>
 <body>
 <div id="og">
-  <div>
-    <div class="brand"><img src="../../public/favicon.svg" width="56" height="56" alt="">Frost Music Player</div>
-    <h1>The music already <span class="seek">on your phone<i></i></span></h1>
-    <p>Synced lyrics, Android Auto, widgets. No account, no ads, no tracking.</p>
-  </div>
-  <div class="phone"><img src="../../src/assets/shots/frost-art.webp" alt=""></div>
+  <div class="brand"><img src="../../public/favicon.svg" width="52" height="52" alt="">Frost Music Player</div>
+  <h1>Play what<br>you own</h1>
+  <p>The free music player for the songs already on your Android phone.</p>
+  <div class="phone" style="left:900px;top:150px"><img src="../../src/assets/app/player-walnut.webp" alt=""></div>
+  <div class="phone" style="left:660px;top:64px"><img src="../../src/assets/app/home-frost.webp" alt=""></div>
 </div>
 <div id="fav" style="width:180px;height:180px"><img src="../../public/favicon.svg" width="180" height="180" alt=""></div>
 <div id="fav32" style="width:32px;height:32px"><img src="../../public/favicon.svg" width="32" height="32" alt=""></div>

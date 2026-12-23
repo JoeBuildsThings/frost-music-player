@@ -1,21 +1,13 @@
 ---
 import type { Release } from '../lib/release';
-interface Props { release: Release; id?: string }
-const { release, id } = Astro.props;
-const meta = [
-  release.version && `Version ${release.version}`,
-  release.sizeLabel,
-  'Android 6.0 or newer',
-].filter(Boolean).join(', ');
+interface Props { release: Release }
+const { release } = Astro.props;
+const meta = [release.version && `Version ${release.version}`, release.sizeLabel, 'Android 6.0 or newer'].filter(Boolean).join(', ');
 ---
-<div class="flex flex-col items-start gap-3">
-  <a
-    id={id}
-    href={release.apkUrl}
-    class="inline-flex min-h-14 items-center gap-3 rounded-full bg-accent px-8 text-lead text-on-accent transition-[background-color,transform] duration-150 ease-out hover:bg-accent-press active:scale-[0.98] active:bg-accent-press"
-  >
+<div class="grid justify-items-start gap-3">
+  <a href={release.apkUrl} class="button text-[1.125rem] sm:text-lead">
     <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M11 4h2v9.17l3.59-3.58L18 11l-6 6-6-6 1.41-1.41L11 13.17zM5 19h14v2H5z" /></svg>
     Download for Android
   </a>
-  <p class="text-meta text-text-muted">{meta}</p>
+  <p class="text-meta text-muted">{meta}</p>
 </div>

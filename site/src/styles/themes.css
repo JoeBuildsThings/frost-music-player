@@ -1,0 +1,37 @@
+/* The six palettes of the app, copied from app/src/main/java/com/joebuildsthings/frost/ui/theme/Color.kt. */
+:root {
+  color-scheme: light;
+  --base: #D9E7F8; --ink: #0E1726; --muted: #3F4B5E; --accent: #1349BC; --on-accent: #FFFFFF;
+  --tint: #1349BC1F; --glass: #FFFFFFC2; --edge: #FFFFFF; --surface: #EDF4FC;
+  --page: url("/looks/frost.webp");
+}
+[data-theme="night"] {
+  color-scheme: dark;
+  --base: #0B1220; --ink: #F1F5F9; --muted: #B4C0D0; --accent: #86B2FF; --on-accent: #0B1220;
+  --tint: #86B2FF33; --glass: #FFFFFF14; --edge: #FFFFFF1F; --surface: #1B2433;
+  --page: url("/looks/night.webp");
+}
+[data-theme="walnut"] {
+  color-scheme: dark;
+  --base: #2B1D14; --ink: #F7EFE6; --muted: #D3BFAA; --accent: #D9A441; --on-accent: #1E140C;
+  --tint: #D9A44133; --glass: #FFFFFF14; --edge: #FFFFFF1A; --surface: #352419;
+  --page: url("/looks/walnut.webp");
+}
+[data-theme="maple"] {
+  color-scheme: light;
+  --base: #E6CBA0; --ink: #2A1D10; --muted: #4E3A26; --accent: #5E3208; --on-accent: #FFFFFF;
+  --tint: #5E320824; --glass: #FFFBF4A6; --edge: #FFFFFF; --surface: #FFFBF4;
+  --page: url("/looks/maple.webp");
+}
+[data-theme="lawn"] {
+  color-scheme: light;
+  --base: #A9D68E; --ink: #0C1F10; --muted: #24402A; --accent: #0B3D1F; --on-accent: #FFFFFF;
+  --tint: #0B3D1F24; --glass: #FFFFFFA6; --edge: #FFFFFF; --surface: #FFFFFF;
+  --page: url("/looks/lawn.webp");
+}
+[data-theme="pitch"] {
+  color-scheme: dark;
+  --base: #1E5631; --ink: #F4FBF6; --muted: #D4E8DA; --accent: #FFD95C; --on-accent: #1A1A1A;
+  --tint: #FFD95C33; --glass: #FFFFFF14; --edge: #FFFFFF1F; --surface: #163A24;
+  --page: url("/looks/pitch.webp");
+}

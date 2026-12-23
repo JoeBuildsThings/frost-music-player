@@ -10,7 +10,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
-    "shots": "node scripts/render-shots.mjs && node scripts/render-brand.mjs"
+    "brand": "node scripts/render-brand.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.8",
@@ -21,9 +21,15 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@fontsource/roboto": "^5.3.1",
     "@types/qrcode": "^1.5.6",
     "sharp": "^0.35.6",
     "typescript": "^6.0.3"
+  },
+  "overrides": {
+    "svgo": {
+      "css-select": "^7.0.0",
+      "css-what": "^8.1.0",
+      "domutils": "^4.1.2"
+    }
   }
 }
